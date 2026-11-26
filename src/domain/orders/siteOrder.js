@@ -4,10 +4,19 @@ import { fitOrderNotes } from '../order/orderOptions.js';
 const NOTES_LIMIT = 1000;
 const PAYMENT_METHODS = { cod: 'cash_on_delivery', cash: 'cash_on_delivery', cash_on_delivery: 'cash_on_delivery', card: 'credit_card', credit_card: 'credit_card' };
 
-// Migrate carts created by the previous storefront snapshot. New carts keep
-// the product ids returned by the Site catalog unchanged.
-export const TIJARA_PRODUCT_IDS = Object.freeze({ 25: 11, 26: 12, 27: 13, 28: 14, 30: 16 });
-const normalizeProductId = (id) => TIJARA_PRODUCT_IDS[id] ?? id;
+// An order item's product_id is the VARIANT the customer chose (a product with a single variant: its own id).
+// The API takes `description` as plain text (required), e.g. "Volume: 150 ml, Colour: Red".
+const descriptionText = (description) => {
+  if (typeof description === 'string') return description.trim();
+  const choices = Array.isArray(description?.choices) ? description.choices : [];
+  return choices
+    .map((choice) => (Array.isArray(choice?.options) ? choice.options : [])
+      .map((option) => (option?.attribute ? `${option.attribute}: ${option.name}` : option?.name))
+      .filter(Boolean)
+      .join(', '))
+    .filter(Boolean)
+    .join(' | ');
+};
 
 export const toSiteOrderPayload = (order = {}) => {
   const method = PAYMENT_METHODS[String(order.payment_method || '').toLowerCase()];
@@ -21,29 +30,22 @@ export const toSiteOrderPayload = (order = {}) => {
 
   const consolidatedItems = new Map();
   for (const item of order.items) {
-    const sourceProductId = Number(item.product_id ?? item.id);
-    if (sourceProductId === 29) {
-      throw new Error(pickText('المنتج 29 غير متاح في كتالوج Tijara', 'Product 29 is not available in the Tijara catalog'));
-    }
-    const productId = normalizeProductId(sourceProductId);
+    const productId = Number(item.variant_id ?? item.product_id ?? item.id);
     const offerId = Number.isInteger(Number(item.offer_id)) && Number(item.offer_id) > 0
       ? Number(item.offer_id)
       : null;
     const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
     const key = `${productId}:${offerId ?? ''}`;
-    const choices = Array.isArray(item.description?.choices) ? item.description.choices : [];
+    const text = descriptionText(item.description) || String(item.name || item.description_fallback || '-');
     const existing = consolidatedItems.get(key);
     if (existing) {
       existing.quantity += quantity;
-      existing.description = { choices: [...existing.description.choices, ...choices] };
     } else {
       consolidatedItems.set(key, {
         product_id: productId,
         quantity,
         ...(offerId ? { offer_id: offerId } : {}),
-        // The chosen options (see domain/order/orderOptions.js). The API requires `description` on every
-        // item and rejects an empty one ({}, [], null), so an item without options sends { choices: [] }.
-        description: { choices },
+        description: text,
       });
     }
   }

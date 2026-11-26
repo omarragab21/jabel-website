@@ -18,11 +18,14 @@ import { useProductVisuals } from './useProductVisuals';
 import riyalIcon from '../../../assets/riyal.svg';
 import { formatPrice } from '../../../utils/price';
 import {
-  buildSelectedOptions,
-  completeOptionSelection,
-  extractOptionGroups,
-  withBilingualLabels,
-} from '../../../domain/product/productOptions';
+  applyVariant,
+  buildVariantModel,
+  chooseVariantOption,
+  defaultVariant,
+  optionHasStock,
+  resolveVariant,
+  selectionOfVariant,
+} from '../../../domain/product/productVariants';
 export function useProductDetail() {
 const { getActiveOfferForProduct, calculatePriceWithOffer, fetchOffers, getBundleDeal } = useOffers();
 const { t, locale } = useI18n();
@@ -32,7 +35,17 @@ const { currency, fetchSettings, getSetting } = useSettings();
 const route = useRoute();
 const router = useRouter();
 
-const product = ref(null);
+// The product as loaded from the API, and the variant the customer chose on the page. `product` is the loaded
+// product with the chosen variant applied (its price, offer price, stock and pictures), so everything that reads it
+// (price, gallery, stock pill, wishlist, cart line) follows the choice without knowing about variants.
+const loadedProduct = ref(null);
+const variantSelection = ref({});
+const variantModel = computed(() => buildVariantModel(loadedProduct.value));
+const selectedVariant = computed(() => resolveVariant(variantModel.value, variantSelection.value) || defaultVariant(variantModel.value));
+const product = computed({
+  get: () => applyVariant(loadedProduct.value, selectedVariant.value, variantModel.value),
+  set: (value) => { loadedProduct.value = value; },
+});
 const relatedProducts = ref([]);
 const loading = ref(true);
 let productController = null;
@@ -40,10 +53,9 @@ let productRequestSequence = 0;
 const currentImageIndex = ref(0);
 const quantity = ref(1);
 const selectedAttributes = ref({});
-// Selectable options (color, size, energy type…): groups with both languages'
-// labels, and the chosen option id per group.
-const optionGroups = ref([]);
-const optionSelection = ref({});
+// The options the customer chooses from on the page (one group per attribute), and the chosen option id per group.
+const optionGroups = computed(() => (variantModel.value.hasChoices ? variantModel.value.groups : []));
+const optionSelection = computed(() => variantSelection.value);
 const activeTab = ref('overview');
 const parentCategory = ref(null);
 
@@ -140,16 +152,30 @@ const tabOptions = computed(() => {
   return tabs;
 });
 
-// Tabs are rebuilt once the product arrives; always open on the first one (Overview in the design).
+// The page opens on the first tab (Overview in the design) and stays on it until the visitor picks another one.
+// The tabs are rebuilt as the product and the «Product details» settings arrive, in either order: when the settings
+// come last the list is only «Reviews» for a moment, and the page must not stay on it once the real tabs exist.
+let programmaticTab = false;
+let visitorPickedTab = false;
+const showTab = (id) => {
+  if (!id || activeTab.value === id) return;
+  programmaticTab = true;
+  activeTab.value = id;
+};
+watch(activeTab, () => {
+  if (programmaticTab) programmaticTab = false;
+  else visitorPickedTab = true;
+}, { flush: 'sync' });
+
 watch(() => product.value?.id, () => {
-  const first = tabOptions.value[0]?.id;
-  if (first) activeTab.value = first;
+  visitorPickedTab = false;
+  showTab(tabOptions.value[0]?.id);
 }, { flush: 'post' });
 
 watch(tabOptions, (tabs) => {
   if (!Array.isArray(tabs) || tabs.length === 0) return;
-  const exists = tabs.some(t => t.id === activeTab.value);
-  if (!exists) activeTab.value = tabs[0].id;
+  if (!visitorPickedTab) { showTab(tabs[0].id); return; }
+  if (!tabs.some((tab) => tab.id === activeTab.value)) showTab(tabs[0].id);
 }, { immediate: true });
 
 // Multi-Image Gallery
@@ -175,7 +201,7 @@ const getImageUrl = (path, id) => {
     return '/brand/jabel-icon.png';
   }
   if (typeof path === 'string' && (path.startsWith('http') || path.startsWith('/'))) return path;
-  const baseUrl = api.defaults.baseURL || 'https://backend-jabal.be-kite.com/api';
+  const baseUrl = api.defaults.baseURL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${path}`;
 };
 
@@ -279,41 +305,17 @@ const bundleDeal = computed(() => (product.value ? getBundleDeal(product.value) 
 
 const { isLightColor, isColorSpec, getSpecColorsList } = useProductVisuals(colorOptions);
 const selectOption = (groupKey, optionId) => {
-  optionSelection.value = { ...optionSelection.value, [groupKey]: optionId };
+  variantSelection.value = chooseVariantOption(variantModel.value, variantSelection.value, groupKey, optionId);
+  currentImageIndex.value = 0;
 };
 
-// Groups render at once in the current language; the other language's labels
-// arrive with a second request so a cart line reads right after switching.
-const loadOptionGroups = async (loaded, signal) => {
-  const lang = locale.value === 'en' ? 'en' : 'ar';
-  const groups = extractOptionGroups(loaded);
-  optionGroups.value = withBilingualLabels(groups, null, lang);
-  optionSelection.value = completeOptionSelection(groups);
-  if (!groups.length) return;
-  try {
-    const other = await productService.getProductById(loaded.id, { lang: lang === 'ar' ? 'en' : 'ar', signal });
-    if (product.value?.id !== loaded.id) return;
-    optionGroups.value = withBilingualLabels(groups, extractOptionGroups(other), lang);
-  } catch {
-    // Labels stay in the current language only.
-  }
-};
+const isOptionInStock = (groupKey, optionId) => optionHasStock(variantModel.value, groupKey, optionId);
 
+// The line is the chosen variant: its id is what the order carries, and each variant is its own cart line.
 const handleAddToCart = () => {
-  const payload = {
-    ...product.value,
-    price: currentPrice.value
-  };
-  if (!optionGroups.value.length) {
-    cartState.addToCart(payload, quantity.value, selectedAttributes.value);
-    return;
-  }
-  // Every group always has a choice (the first option by default), and the
-  // line is keyed by option ids so each combination is its own cart line.
-  const selection = completeOptionSelection(optionGroups.value, optionSelection.value);
-  optionSelection.value = selection;
-  payload.selectedOptions = buildSelectedOptions(optionGroups.value, selection);
-  cartState.addToCart(payload, quantity.value, selection);
+  const payload = { ...product.value };
+  const variantId = payload.variant_id;
+  cartState.addToCart(payload, quantity.value, variantModel.value.hasChoices && variantId ? { variant: variantId } : selectedAttributes.value);
 };
 
 const goToProduct = (p) => {
@@ -336,7 +338,11 @@ const fetchProduct = async (id) => {
       product.value = pData;
       reviews.value = Array.isArray(pData.reviews) ? pData.reviews.map(normalizeSiteReview) : [];
       selectColor(colorOptions.value[0]?.name);
-      loadOptionGroups(pData, controller.signal);
+      // A link to a variant (/product/106: the 40-tablet pack) opens with that variant chosen; the product's own
+      // id opens on its main variant.
+      const model = buildVariantModel(pData);
+      const requested = model.variants.find((variant) => String(variant.id) === String(id));
+      variantSelection.value = selectionOfVariant(requested || defaultVariant(model));
 
       useSEO({
         title: localized(product.value, 'name'),
@@ -466,6 +472,6 @@ onUnmounted(() => {
   // Related products: options are chosen in the dialog, like any other product card.
   const addToCart = (productToAdd) => addProductToCart(productToAdd);
   return {
-    t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick
+    t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantModel, selectedVariant, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick
   };
 }

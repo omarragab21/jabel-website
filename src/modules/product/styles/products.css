@@ -499,3 +499,15 @@
     align-items: center;
   }
 }
+
+/* Category page banner: the category's own colour (set in the dashboard), text colour chosen for contrast. */
+.mockup-title-row.has-category-color {
+  background: var(--category-color);
+  color: var(--category-on-color);
+  padding: 1.1rem 1.4rem;
+  border-radius: 14px;
+}
+.mockup-title-row.has-category-color .mockup-page-title,
+.mockup-title-row.has-category-color .mockup-count-badge {
+  color: var(--category-on-color);
+}

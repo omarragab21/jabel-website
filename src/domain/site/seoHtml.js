@@ -10,8 +10,8 @@ export const renderSeoHtml = (html, rawSettings, { origin, pathname = '/' }) => 
   const seo = seoFor(settings, 'ar');
   return applySeoToHtml(html, {
     seo,
-    // The share image is the one uploaded in the SEO tab, else the main logo from the dashboard, else the built-in logo.
-    image: absoluteImageUrl(seo.image || settings.logo, origin) || absoluteImageUrl('/brand/jabel-logo.png', origin),
+    // The share image is the one uploaded in the SEO tab, else the main logo from the dashboard; nothing when neither is set.
+    image: absoluteImageUrl(seo.image || settings.logo, origin),
     siteName: siteNameFor(settings, 'ar'),
     origin,
     pathname,

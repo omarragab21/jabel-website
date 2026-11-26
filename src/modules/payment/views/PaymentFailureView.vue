@@ -54,13 +54,22 @@ const goHome = () => {
   max-width: 520px;
   width: 100%;
   text-align: center;
-  box-shadow: 0 15px 50px rgba(239, 68, 68, 0.08);
+  box-shadow: 0 15px 50px rgba(15, 23, 42, 0.06);
 }
 
+/* Same look as the other empty / error states: the icon in the brand colour inside a soft grey circle */
 .failure-icon {
-  font-size: 64px;
-  color: #ef4444;
-  margin-bottom: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 20px;
+  background: #F1F5F9;
+  border-radius: 9999px;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--color-brand-primary, #000000);
 }
 
 .payment-failure-card h1 {
@@ -139,7 +148,7 @@ const goHome = () => {
 @media (max-width: 640px) {
   .payment-failure-page { padding: 24px 12px; }
   .payment-failure-card { padding: 32px 20px; border-radius: 16px; }
-  .failure-icon { font-size: 48px; margin-bottom: 14px; }
+  .failure-icon { font-size: 36px; margin-bottom: 14px; }
   .payment-failure-card h1 { font-size: 1.3rem; }
   .payment-failure-card p { font-size: 14px; }
   .actions { flex-direction: column; gap: 10px; }

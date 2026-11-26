@@ -4,7 +4,8 @@ import { productService } from '../modules/product/services/productService';
 import { getCheckoutOwner } from '../utils/checkoutSafety';
 import { trackAddToCart, trackEvent } from '../utils/metaPixel';
 import { getCustomerToken } from '../utils/customerSession.js';
-import { createCartItemKey, normalizeCartItems } from '../domain/cart/cartItem';
+import { createCartItemKey, hydrateCartLine, normalizeCartItems } from '../domain/cart/cartItem';
+import { applyVariant, buildVariantModel, defaultVariant } from '../domain/product/productVariants';
 import { normalizeSiteProduct } from '../services/siteDataMappers';
 
 // Per-token localStorage keys (shared-preferences style)
@@ -208,19 +209,8 @@ export const cartState = reactive({
         if (!latest) return item;
         if (latest.unavailable) return { ...item, unavailable: true };
 
-        // Hydration replaces the product snapshot, but variant identity belongs
-        // to the cart line. Preserve it so same-product variants remain
-        // independently addressable after refresh/reload.
-        return {
-          ...latest.product,
-          quantity: item.quantity,
-          ...(item.offer_id ? { offer_id: item.offer_id } : {}),
-          ...(item.selectedAttributes && typeof item.selectedAttributes === 'object'
-            ? { selectedAttributes: item.selectedAttributes }
-            : {}),
-          ...(Array.isArray(item.selectedOptions) ? { selectedOptions: item.selectedOptions } : {}),
-          ...(item.cart_item_key ? { cart_item_key: item.cart_item_key } : {}),
-        };
+        // The line is a variant: refresh it with that variant's current price, offer and stock (see hydrateCartLine).
+        return hydrateCartLine(item, latest.product, { buildVariantModel, applyVariant, defaultVariant });
       });
       this.save();
     } catch (err) {
@@ -260,11 +250,11 @@ export const cartState = reactive({
     // when the server rejects the change so local and remote state do not drift.
     try {
       if (wasInWishlist) {
-        await api.delete(`/v1/site/wishlists/${encodeURIComponent(product.id)}`, {
+        await api.delete(`/v1/website/wishlists/${encodeURIComponent(product.id)}`, {
           data: { product_id: product.id },
         });
       } else {
-        await api.post('/v1/site/wishlists/toggle', { product_id: product.id });
+        await api.post('/v1/website/wishlists/toggle', { product_id: product.id });
       }
       await this.syncWishlistFromBackend();
     } catch (err) {
@@ -280,7 +270,7 @@ export const cartState = reactive({
     // Do not send it to the wishlist endpoint, which responds with 500.
     if (!token || token === 'preview_token' || typeof window === 'undefined' || !window.document || !window.location?.origin) return;
     try {
-      const response = await api.get('/v1/site/wishlists');
+      const response = await api.get('/v1/website/wishlists');
       const remote = extractList(response).map(wishlistProduct).filter(Boolean);
       this.wishlist = remote;
       this.saveWishlist();

@@ -57,9 +57,13 @@ export const normalizeSiteProduct = (product = {}) => {
   const tipsEn = textList(english.tips ?? product.tips_en ?? product.tips_i18n?.en ?? product.tips);
   const shippingAr = textList(arabic.shipping_info ?? product.shipping_info_ar ?? product.shipping_info_i18n?.ar ?? product.shipping_info);
   const shippingEn = textList(english.shipping_info ?? product.shipping_info_en ?? product.shipping_info_i18n?.en ?? product.shipping_info);
-  const images = asArray(product.images).map(normalizeImage).filter(Boolean);
+  // The image flagged is_primary goes first; with no flag the first image is the primary one.
+  const rawImages = asArray(product.images);
+  const primaryIdx = rawImages.findIndex((image) => image && typeof image === 'object' && image.is_primary);
+  const images = (primaryIdx > 0 ? [rawImages[primaryIdx], ...rawImages.slice(0, primaryIdx), ...rawImages.slice(primaryIdx + 1)] : rawImages)
+    .map(normalizeImage).filter(Boolean);
   const originalPrice = Number(product.price) || 0;
-  // A product is only discounted by an offer (GET /v1/site/discounts), which the API reports as the product's
+  // A product is only discounted by an offer (GET /v1/website/discounts), which the API reports as the product's
   // `discount` object ({ type, value, amount_saved }). A discount set on the product itself is not shown.
   const offerInfo = product.discount && typeof product.discount === 'object' ? product.discount : null;
   const offerPrice = Number(product.final_price ?? product.discount_price);

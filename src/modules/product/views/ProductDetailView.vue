@@ -82,6 +82,7 @@
             :selected-attributes="selectedAttributes"
             :option-groups="optionGroups"
             :option-selection="optionSelection"
+            :is-option-in-stock="isOptionInStock"
             :is-product-in-stock="isProductInStock"
             :quantity="quantity"
             @open-share="showShareModal = true"
@@ -187,9 +188,10 @@ import ProductCard from '../components/ProductCard.vue';
 import ProductLightbox from '../components/ProductLightbox.vue';
 import ProductShareModal from '../components/ProductShareModal.vue';
 import ProductReviewModal from '../components/ProductReviewModal.vue';
-const { t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick } = useProductDetail();
+const { t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick } = useProductDetail();
 </script>
 
 <style src="../styles/product-detail-layout.css"></style>
+<style src="../styles/product-variants.css"></style>
 <style src="../styles/product-detail-tabs.css"></style>
 <style src="../styles/product-detail-modals.css"></style>

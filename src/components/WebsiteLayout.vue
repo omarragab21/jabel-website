@@ -315,7 +315,6 @@
 
     <!-- Add To Cart Toast Notification -->
     <AddToCartModal />
-    <OptionPickerModal />
 
     <!-- Cookie Consent Banner & Modal -->
     <CookieConsent ref="cookieConsent" />
@@ -335,7 +334,6 @@ import { cartState } from '../store/cart';
 import { authState, authActions } from '../store/auth';
 import AddToCartModal from './AddToCartModal.vue';
 import DeliveryAddressDropdown from './DeliveryAddressDropdown.vue';
-import OptionPickerModal from './OptionPickerModal.vue';
 import AuthModal from './AuthModal.vue';
 import CookieConsent from './CookieConsent.vue';
 import PushPrompt from './PushPrompt.vue';
@@ -890,7 +888,7 @@ onUnmounted(() => {
 }
 
 .lang-pill-btn:hover {
-  border-color: #111827;
+  border-color: var(--color-brand-primary, #000000);
   background: #f9fafb;
 }
 
@@ -1341,7 +1339,7 @@ onUnmounted(() => {
   width: 64px;
   height: 26px;
   background: transparent;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-brand-primary, #000000);
   border-radius: 4px;
   cursor: pointer;
   font-family: 'IBM Plex Sans Arabic', sans-serif;

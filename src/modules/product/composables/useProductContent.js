@@ -37,7 +37,22 @@ export function useProductContent({ product, locale, localized, selectedAttribut
   const technicalSpecifications = computed(() => {
     const isAr = locale.value === 'ar';
     const prod = product.value || {};
-    const attrs = prod.attributes || prod.raw_attributes || {};
+    // A product with variants lists, for every attribute, all the values its variants use (Size: 100 ml / 250 ml),
+    // in the order the variants come. A product without variants lists its own attributes.
+    const fromVariants = {};
+    [...(Array.isArray(prod.variants) ? prod.variants : [])].sort((a, b) => Number(b?.is_main === true) - Number(a?.is_main === true)).forEach((variant) => {
+      const own = variant?.attributes;
+      if (!own || typeof own !== 'object' || Array.isArray(own)) return;
+      Object.entries(own).forEach(([group, options]) => {
+        (Array.isArray(options) ? options : []).forEach((option) => {
+          const name = localizedText(option?.label ?? option?.name ?? option?.value);
+          if (!name) return;
+          const list = (fromVariants[group] ||= []);
+          if (!list.includes(name)) list.push(name);
+        });
+      });
+    });
+    const attrs = Object.keys(fromVariants).length ? fromVariants : (prod.attributes || prod.raw_attributes || {});
 
     function cleanSpecValue(val) {
       if (val === undefined || val === null) return '';

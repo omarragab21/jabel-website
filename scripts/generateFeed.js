@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import https from 'https';
-const API_BASE = process.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api';
-const API_URL = `${API_BASE}/v1/site/products/all_products?per_page=500`;
+const API_BASE = process.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
+const API_URL = `${API_BASE}/v1/website/products/all-products?per_page=500`;
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
 function fetchJSON(url) {
@@ -36,7 +36,7 @@ function escapeCSV(val) {
 }
 
 async function main() {
-  console.log('Fetching live products from Tijara Site API (/v1/site/products/all_products)...');
+  console.log('Fetching live products from Tijara Site API (/v1/website/products/all-products)...');
   let products = [];
   try {
     const resData = await fetchJSON(API_URL);

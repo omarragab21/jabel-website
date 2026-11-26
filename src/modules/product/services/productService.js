@@ -94,7 +94,7 @@ const arrangeCategoryTree = (categories = []) => {
 };
 
 const fetchProductsEndpoint = async (endpoint, params = {}, options = {}) => {
-  const fetchBody = endpoint.endsWith('/all_products') ? getAllPagesCached : getCached;
+  const fetchBody = endpoint.endsWith('/all-products') ? getAllPagesCached : getCached;
   const body = await fetchBody(endpoint, cleanParams(params), {
     cache: options.cache,
       refresh: options.refresh,
@@ -113,7 +113,7 @@ export const productService = {
     // catalog request so the products page can consume the response warmed
     // by the home/category sections instead of issuing a second slow query
     // for every sort or filter combination.
-    const products = await fetchProductsEndpoint('/v1/site/products/all_products', {
+    const products = await fetchProductsEndpoint('/v1/website/products/all-products', {
       is_active: clean.is_active ?? 1,
     }, options);
     // "Offers" = products an offer is applied to: their own price shows it (sale price below the list price).
@@ -133,15 +133,15 @@ export const productService = {
   },
 
   async getFeaturedProducts(options = {}) {
-    return fetchProductsEndpoint('/v1/site/products/featured', {}, options);
+    return fetchProductsEndpoint('/v1/website/products/featured', {}, options);
   },
 
   async getNewArrivals(options = {}) {
-    return fetchProductsEndpoint('/v1/site/products/new-arrivals', {}, options);
+    return fetchProductsEndpoint('/v1/website/products/new-arrivals', {}, options);
   },
 
   async getProductById(id, options = {}) {
-    const body = await getCached(`/v1/site/products/${encodeURIComponent(id)}`, {}, {
+    const body = await getCached(`/v1/website/products/${encodeURIComponent(id)}`, {}, {
       cache: options.cache,
       refresh: options.refresh,
       lang: options.lang,
@@ -157,7 +157,7 @@ export const productService = {
   },
 
   async getCategories(params = {}, options = {}) {
-    const body = await getAllPagesCached('/v1/site/categories', cleanParams(params), {
+    const body = await getAllPagesCached('/v1/website/categories', cleanParams(params), {
       cache: options.cache,
       refresh: options.refresh,
       signal: options.signal,
@@ -177,7 +177,7 @@ export const productService = {
     };
 
     try {
-      const body = await getAllPagesCached('/v1/site/products/all_products', { is_active: 1 }, requestOptions);
+      const body = await getAllPagesCached('/v1/website/products/all-products', { is_active: 1 }, requestOptions);
       const collection = parseCollectionResponse(body);
       if (collection.last_page <= 1 || collection.items.length >= collection.total) {
         const counts = collection.items.reduce((result, product) => {
@@ -200,7 +200,7 @@ export const productService = {
       const categoryId = category?.id;
       if (categoryId === null || categoryId === undefined || categoryId === '') return null;
       try {
-        const body = await getCached('/v1/site/products/all_products', {
+        const body = await getCached('/v1/website/products/all-products', {
           category_id: categoryId,
           is_active: 1,
         }, requestOptions);
@@ -214,7 +214,7 @@ export const productService = {
   },
 
   async getProductCount(params = {}, options = {}) {
-    const body = await getCached('/v1/site/products/all_products', cleanParams(params), {
+    const body = await getCached('/v1/website/products/all-products', cleanParams(params), {
       cache: options.cache,
       refresh: options.refresh,
       signal: options.signal,
@@ -238,7 +238,7 @@ export const productService = {
   },
 
   async getOffers(params = {}, options = {}) {
-    const body = await getCached('/v1/site/offers', cleanParams(params), {
+    const body = await getCached('/v1/website/offers', cleanParams(params), {
       cache: options.cache,
       refresh: options.refresh,
       signal: options.signal,
@@ -250,7 +250,7 @@ export const productService = {
 
   // The store's offers: the dashboard's discounts that are running now (newest first as the API sends them).
   async getDiscounts(params = {}, options = {}) {
-    const body = await getAllPagesCached('/v1/site/discounts', cleanParams(params), {
+    const body = await getAllPagesCached('/v1/website/discounts', cleanParams(params), {
       cache: options.cache,
       refresh: options.refresh,
       signal: options.signal,
@@ -262,9 +262,23 @@ export const productService = {
 
   // One discount with all of its products (the API pages the products).
   async getDiscount(id, options = {}) {
-    const endpoint = `/v1/site/discounts/${encodeURIComponent(id)}`;
+    const endpoint = `/v1/website/discounts/${encodeURIComponent(id)}`;
     const requestOptions = { cache: options.cache, refresh: options.refresh, signal: options.signal, retries: options.retries ?? 2, timeout: options.timeout ?? 6000 };
-    const first = await getCached(endpoint, {}, requestOptions);
+    let first;
+    try {
+      first = await getCached(endpoint, {}, requestOptions);
+    } catch (error) {
+      // GET /v1/website/discounts/{id} fails on the server for some data (HTTP 500, "undefined relationship
+      // [translations] on Product"). The same offer is rebuilt from the discounts list and the catalog: a
+      // product belongs to the offer when its `discount.id` is the offer's id.
+      if (error?.code === 'ERR_CANCELED' || requestOptions.signal?.aborted) throw error;
+      const list = await getAllPagesCached('/v1/website/discounts', {}, requestOptions);
+      const discount = parseCollectionResponse(list).items.find((item) => String(item?.id) === String(id));
+      if (!discount) throw error;
+      const catalog = await getAllPagesCached('/v1/website/products/all-products', {}, requestOptions);
+      const offered = parseCollectionResponse(catalog).items.filter((item) => String(item?.discount?.id) === String(id));
+      return normalizeSiteDiscount({ ...discount, products: offered });
+    }
     const products = [first?.products?.data ?? (Array.isArray(first?.products) ? first.products : [])];
     const lastPage = Math.min(Number(first?.products?.meta?.last_page) || 1, MAX_CATALOG_PAGES);
     if (lastPage > 1) {
@@ -276,7 +290,7 @@ export const productService = {
   },
 
   async getProductReviews(productId, options = {}) {
-    const body = await getCached(`/v1/site/products/${encodeURIComponent(productId)}`, {}, {
+    const body = await getCached(`/v1/website/products/${encodeURIComponent(productId)}`, {}, {
       cache: options.cache,
       refresh: options.refresh,
       signal: options.signal,
@@ -288,7 +302,7 @@ export const productService = {
   },
 
   async submitReview(productId, reviewData = {}) {
-    const response = await api.post('/v1/site/reviews', {
+    const response = await api.post('/v1/website/reviews', {
       product_id: productId,
       rating: Number(reviewData.rating),
       comment: String(reviewData.comment || '').trim(),

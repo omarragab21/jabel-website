@@ -38,7 +38,7 @@ export const itemDescription = (cartLines, lang = 'ar') => {
 
 /** Adds each merged item's `description`, built from the cart lines of that product. */
 export const describeOrderItems = (items, cartLines, lang = 'ar') => items.map((item) => {
-  const description = itemDescription(cartLines.filter((line) => String(line.id) === String(item.product_id)), lang);
+  const description = itemDescription(cartLines.filter((line) => String(line.variant_id ?? line.id) === String(item.product_id)), lang);
   return description ? { ...item, description } : item;
 });
 
@@ -164,6 +164,15 @@ export const orderItemChoices = (orderItem, entries = [], lang = '') => {
       hex: option && (option.type === 'color_swatch' || HEX.test(code)) ? code : null,
     };
   };
+
+  // The API now keeps the choices as plain text ("Volume: 150 ml, Colour: Red") on the variant that was ordered.
+  if (typeof orderItem?.description === 'string' && orderItem.description.trim() && orderItem.description.trim() !== '-') {
+    const options = orderItem.description.split(', ').map((part) => {
+      const at = part.indexOf(': ');
+      return at > 0 ? { id: 0, group: part.slice(0, at), name: part.slice(at + 2), hex: null } : { id: 0, group: '', name: part, hex: null };
+    }).filter((option) => option.name);
+    return options.length ? [{ quantity: Math.max(1, Math.floor(Number(orderItem.quantity) || 1)), options }] : [];
+  }
 
   const described = orderItem?.description?.choices;
   if (Array.isArray(described)) {

@@ -9,7 +9,7 @@ const MAX_IMAGES = 250;
 const NAVIGATION_TIMEOUT_MS = 4000;
 // Vite emits content-hashed files (name-AbC123xy.js), which can never change.
 const HASHED_ASSET = /^\/assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|ttf|png|jpe?g|webp|avif|svg|gif)$/;
-const EXTERNAL_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'backend-jabal.be-kite.com'];
+const EXTERNAL_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'backend-tijara-plus-stage.be-kite.com'];
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -84,7 +84,7 @@ self.addEventListener('fetch', (event) => {
   if (!sameOrigin) {
     if (!EXTERNAL_HOSTS.includes(url.hostname)) return;
     // Only static-looking external requests; the backend's JSON API is left alone.
-    if (url.hostname === 'backend-jabal.be-kite.com' && request.destination !== 'image') return;
+    if (url.hostname === 'backend-tijara-plus-stage.be-kite.com' && request.destination !== 'image') return;
     if (request.destination === 'image') event.respondWith(staleWhileRevalidate(event, IMAGE_CACHE, MAX_IMAGES));
     else event.respondWith(staleWhileRevalidate(event, STATIC_CACHE));
     return;

@@ -13,7 +13,7 @@ const seoHeadFromSettings = () => ({
   async transformIndexHtml(html, ctx) {
     try {
       const { renderSeoHtml } = await import('./src/domain/site/seoHtml.js');
-      const response = await fetch('https://backend-jabal.be-kite.com/api/v1/site/settings', {
+      const response = await fetch('https://backend-tijara-plus-stage.be-kite.com/api/v1/website/settings', {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(2500),
       });
@@ -34,8 +34,8 @@ export default defineConfig({
     cors: true,
     fs: { allow: [projectRoot, path.resolve(projectRoot, '..')] },
     proxy: {
-      '/api': { target: 'https://backend-jabal.be-kite.com', changeOrigin: true, secure: false },
-      '/storage': { target: 'https://backend-jabal.be-kite.com', changeOrigin: true, secure: false },
+      '/api': { target: 'https://backend-tijara-plus-stage.be-kite.com', changeOrigin: true, secure: false },
+      '/storage': { target: 'https://backend-tijara-plus-stage.be-kite.com', changeOrigin: true, secure: false },
     },
   },
 });

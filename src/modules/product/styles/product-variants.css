@@ -1,0 +1,92 @@
+/* Variant picker on the product page (colour, size, pack...). Chosen options select one variant. */
+.variant-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 4px 0 20px;
+}
+
+.variant-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.variant-group-name {
+  font-weight: 700;
+  color: #111827;
+}
+
+.variant-group-value {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.variant-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.variant-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.variant-option:hover {
+  border-color: #94a3b8;
+}
+
+.variant-option:focus-visible {
+  outline: 3px solid var(--color-brand-ring, rgba(0, 0, 0, 0.35));
+  outline-offset: 2px;
+}
+
+.variant-option.is-selected {
+  border-color: var(--color-brand-primary, #000000);
+  box-shadow: inset 0 0 0 1px var(--color-brand-primary, #000000);
+  background: #f8fafc;
+}
+
+.variant-option.is-soldout {
+  color: #94a3b8;
+}
+
+.variant-option.is-soldout .variant-option-text {
+  text-decoration: line-through;
+}
+
+.variant-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .variant-option {
+    min-height: 46px;
+    padding: 0 16px;
+    font-size: 15px;
+  }
+  .variant-options {
+    gap: 8px;
+  }
+}

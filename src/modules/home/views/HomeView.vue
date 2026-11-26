@@ -1,7 +1,7 @@
 <template>
   <div class="home-view" :dir="currentLang === 'ar' ? 'rtl' : 'ltr'">
     <!-- 1. Hero Section (Home Banner Multi-Slide Carousel) -->
-    <!-- Shimmer while /v1/site/sliders loads: the hero has no built-in content. -->
+    <!-- Shimmer while /v1/website/sliders loads: the hero has no built-in content. -->
     <div v-if="slidersLoading" class="hero-banner-wrapper" role="status" aria-busy="true" :aria-label="currentLang === 'ar' ? 'جاري التحميل' : 'Loading'">
       <section class="hero-section">
         <div class="hero-container hero-skeleton">
@@ -44,7 +44,7 @@
                   </template>
                 </h1>
                 <p v-if="slide.description" class="hero-desc">{{ slide.description }}</p>
-                <div class="hero-actions">
+                <div v-if="slide.button_text" class="hero-actions">
                   <a
                     v-if="resolveLink(slide.link).external"
                     :href="resolveLink(slide.link).href"
@@ -386,7 +386,7 @@ watch(heroAnimation, (id) => {
 }, { immediate: true });
 const heroTransitionName = computed(() => bannerTransitionName(heroAnimation.value, heroDirection.value));
 
-const backendOrigin = (import.meta.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api')
+const backendOrigin = (import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api')
   .replace(/\/api\/?$/, '');
 
 const normalizeStorageImage = (value, fallback = '') => {
@@ -426,9 +426,11 @@ const displayHeroSlides = computed(() => {
       const desc = isAr
         ? (s.description_i18n?.ar || localized(s, 'description') || s.description || '')
         : (s.description_i18n?.en || s.description_en || localized(s, 'description') || s.description || '');
-      const btnText = isAr
-        ? (s.button_text_i18n?.ar || s.button_text || 'استكشف التشكيلة')
-        : (s.button_text_i18n?.en || s.button_text_en || 'Explore Collection');
+      // The button text comes from the slider; an empty text means no button at all (no built-in default).
+      const btnText = (isAr
+        ? (s.button_text_i18n?.ar || localized(s, 'button_text') || s.button_text || '')
+        : (s.button_text_i18n?.en || s.button_text_en || localized(s, 'button_text') || s.button_text || '')
+      ).trim();
 
       return {
         id: s.id || idx,
@@ -438,11 +440,11 @@ const displayHeroSlides = computed(() => {
         description: forLang(desc),
         image: normalizeStorageImage(s.image),
         link: s.link || '/products',
-        button_text: btnText
+        button_text: forLang(btnText)
       };
     });
   }
-  // No built-in slide: the hero is rendered only from /v1/site/sliders.
+  // No built-in slide: the hero is rendered only from /v1/website/sliders.
   return [];
 });
 

@@ -69,7 +69,7 @@ export const couponService = {
 
     let applied;
     try {
-      applied = (await api.post('/v1/site/discounts/apply', { code: normalizedCode, subtotal: orderAmount })).data?.data;
+      applied = (await api.post('/v1/website/discounts/apply', { code: normalizedCode, subtotal: orderAmount })).data?.data;
     } catch (error) {
       return rejection(error);
     }

@@ -1,4 +1,4 @@
-// The store's offers (العروض) are the dashboard's discounts: GET /v1/site/discounts and /v1/site/discounts/{id}.
+// The store's offers (العروض) are the dashboard's discounts: GET /v1/website/discounts and /v1/website/discounts/{id}.
 // A discount is a percentage or a fixed amount off chosen products, between two dates. The server applies it to
 // the products' prices (`final_price`, `has_discount`), so the site only lists the offers and their products.
 import { normalizeSiteProduct } from '../../services/siteDataMappers.js';

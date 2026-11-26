@@ -53,7 +53,7 @@ export const authActions = {
   async login(credentials, options = {}) {
     authState.loading = true;
     try {
-      const res = await api.post('/v1/login', credentials);
+      const res = await api.post('/v1/auth/login', credentials);
       this._setSession(res.data.token, getResponseUser(res.data), options.remember ?? true);
       return res.data;
     } finally {
@@ -62,20 +62,13 @@ export const authActions = {
   },
 
   /**
-   * Login with Google / Apple: POST /v1/auth/social-login with the Firebase ID token and the provider
-   * ('google' | 'apple'); the server answers like a normal login (token + user).
+   * Login with Google / Apple: POST /v1/auth/social-login with { id_token, provider, provider_id, email, name }
+   * (see utils/socialLoginPayload.js); the server answers like a normal login (token + user).
    */
-  async socialLogin(idToken, provider, options = {}) {
+  async socialLogin(payload, options = {}) {
     authState.loading = true;
     try {
-      let res;
-      try {
-        res = await api.post('/v1/auth/social-login', { id_token: idToken, provider });
-      } catch (error) {
-        // A server that only has the older /v1/auth/firebase route answers 404; serve it too.
-        if (error?.response?.status !== 404) throw error;
-        res = await api.post('/v1/auth/firebase', { id_token: idToken });
-      }
+      const res = await api.post('/v1/auth/social-login', payload);
       this._setSession(res.data.token, getResponseUser(res.data), options.remember ?? true);
       return res.data;
     } finally {
@@ -93,9 +86,10 @@ export const authActions = {
       form.append('name', data.name || '');
       form.append('email', data.email || '');
       form.append('password', data.password || '');
+      form.append('password_confirmation', data.password_confirmation ?? data.password ?? '');
       form.append('phone_number', data.phone_number || data.phone || '');
       if (data.image_file) form.append('image_file', data.image_file);
-      const res = await api.post('/v1/register', form);
+      const res = await api.post('/v1/auth/register', form);
       this._setSession(res.data.token, getResponseUser(res.data));
       return res.data;
     } finally {
@@ -108,7 +102,7 @@ export const authActions = {
    */
   async logout() {
     try {
-      await api.post('/v1/logout');
+      await api.post('/v1/auth/logout');
     } catch (_) {
       // Even if the server call fails, clear locally
     }
@@ -142,3 +136,14 @@ export const authActions = {
     sessionStorage.removeItem(CUSTOMER_USER_KEY);
   },
 };
+
+// The API answered 401 on a customer endpoint (token expired or revoked): the axios layer already removed the stored
+// session, so the in-memory state follows and the visitor is shown as logged out.
+if (typeof window !== 'undefined') {
+  window.addEventListener('customer-session-expired', () => {
+    if (!authState.token) return;
+    authState.token = null;
+    authState.user = null;
+    cartState.syncWithToken();
+  });
+}

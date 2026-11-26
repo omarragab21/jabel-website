@@ -135,7 +135,7 @@
 .orders-btn {
   background: #fff;
   color: #000000;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-brand-primary, #000000);
 }
 
 .orders-btn:hover {

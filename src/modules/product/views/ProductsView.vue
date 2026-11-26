@@ -14,7 +14,7 @@
       </nav>
 
       <!-- Page Title Row -->
-      <div class="mockup-title-row">
+      <div class="mockup-title-row" :class="{ 'has-category-color': hasCategoryColor }" :style="categoryStyle" data-testid="category-banner">
         <h1 class="mockup-page-title">{{ currentCategoryTitle || (currentLang === 'ar' ? 'جميع منتجات' : 'All Products') }}</h1>
         <span v-if="loading && !products.length" class="sk-shimmer sk-line" style="width: 90px" role="status" aria-busy="true"></span>
         <span v-else class="mockup-count-badge">({{ totalProductsCount }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
@@ -132,6 +132,7 @@
 
 <script setup>
 import { ref, onMounted, computed, watch, onUnmounted } from 'vue';
+import { categoryBannerStyle } from '../../../utils/categoryColor';
 import { useRoute, useRouter } from 'vue-router';
 import { isCancelledRequest } from '../../../config/axios';
 import ProductFiltersSidebar from '../components/ProductFiltersSidebar.vue';
@@ -185,6 +186,11 @@ const totalAllCount = computed(() => {
 const totalProductsCount = computed(() => {
   return totalCount.value || 0;
 });
+
+// The colour picked for the category in the dashboard colours the banner (a sub-category falls back to its main category).
+const currentCategory = computed(() => (selectedCategory.value ? categories.value.find((c) => c.id === selectedCategory.value) || null : null));
+const categoryStyle = computed(() => (currentCategory.value ? categoryBannerStyle(currentCategory.value, categories.value) : {}));
+const hasCategoryColor = computed(() => Boolean(categoryStyle.value['--category-color']));
 
 const currentCategoryTitle = computed(() => {
   if (selectedCategory.value) {

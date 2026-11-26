@@ -112,7 +112,7 @@ const getImageUrl = (path, id) => {
   if (String(rawPath).startsWith('/') || String(rawPath).startsWith('http')) {
     return rawPath;
   }
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api';
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${rawPath}`;
 };
 

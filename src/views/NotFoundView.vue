@@ -1,7 +1,7 @@
 <template>
   <section class="not-found" :dir="locale === 'ar' ? 'rtl' : 'ltr'">
     <div class="not-found-icon">
-      <img :src="alertIcon" alt="" width="36" height="34" />
+      <span class="not-found-glyph" aria-hidden="true"></span>
     </div>
     <div class="not-found-text">
       <h1>{{ t('common.not_found_title') }}</h1>
@@ -16,7 +16,6 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n';
-import alertIcon from '../assets/icons/alert-01.svg';
 
 const { t, locale } = useI18n();
 </script>
@@ -42,6 +41,16 @@ const { t, locale } = useI18n();
   border-radius: 9999px;
   background: var(--color-surface-primary, #fff);
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.03);
+}
+
+/* The warning triangle, drawn in the brand colour through a mask of the svg */
+.not-found-glyph {
+  display: block;
+  width: 36px;
+  height: 34px;
+  background-color: var(--color-brand-primary, #000000);
+  -webkit-mask: url('../assets/icons/alert-01.svg') center / contain no-repeat;
+  mask: url('../assets/icons/alert-01.svg') center / contain no-repeat;
 }
 
 .not-found-text {
@@ -77,7 +86,7 @@ const { t, locale } = useI18n();
 .btn-primary,
 .btn-secondary {
   padding: 16px 32px;
-  border: 1px solid var(--color-border-strong, #000);
+  border: 1px solid var(--color-brand-primary, #000);
   border-radius: 6px;
   font-size: 16px;
   font-weight: 700;
@@ -107,7 +116,7 @@ const { t, locale } = useI18n();
 }
 
 .btn-primary:hover { opacity: 0.85; }
-.btn-secondary:hover { background: rgba(0, 0, 0, 0.04); }
+.btn-secondary:hover { background: color-mix(in srgb, var(--color-brand-primary, #000) 8%, transparent); }
 
 @media (max-width: 768px) {
   .not-found { gap: 28px; padding: 64px 24px; }

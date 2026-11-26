@@ -5,15 +5,15 @@ export const authService = {
    * Customer login
    */
   async login(credentials) {
-    const response = await api.post('/v1/login', credentials);
+    const response = await api.post('/v1/auth/login', credentials);
     return response.data;
   },
 
   /**
-   * Google / Apple sign-in: swaps a Firebase ID token for the site's own session (same answer as login)
+   * Google / Apple sign-in: swaps the Google / Apple identity ({ id_token, provider, provider_id, email, name }) for the site's own session (same answer as login)
    */
-  async socialLogin(idToken, provider) {
-    const response = await api.post('/v1/auth/social-login', { id_token: idToken, provider });
+  async socialLogin(payload) {
+    const response = await api.post('/v1/auth/social-login', payload);
     return response.data;
   },
 
@@ -21,7 +21,7 @@ export const authService = {
    * Customer registration
    */
   async register(userData) {
-    const response = await api.post('/v1/register', userData);
+    const response = await api.post('/v1/auth/register', userData);
     return response.data;
   },
 
@@ -29,7 +29,7 @@ export const authService = {
    * Customer logout
    */
   async logout() {
-    const response = await api.post('/v1/logout');
+    const response = await api.post('/v1/auth/logout');
     return response.data;
   },
 
@@ -37,7 +37,7 @@ export const authService = {
    * Fetch current authenticated customer profile & wallet balance
    */
   async getUserProfile() {
-    const response = await api.get('/v1/site/profile');
+    const response = await api.get('/v1/website/profile');
     return response.data?.data || response.data;
   },
 
@@ -45,7 +45,7 @@ export const authService = {
    * Update customer profile info
    */
   async updateProfile(profileData) {
-    const response = await api.post('/v1/site/profile', profileData);
+    const response = await api.post('/v1/website/profile', profileData);
     return response.data;
   },
 
@@ -53,7 +53,7 @@ export const authService = {
    * Change customer password
    */
   async changePassword(passwordData) {
-    const response = await api.put('/v1/site/profile/password', passwordData);
+    const response = await api.put('/v1/website/profile/password', passwordData);
     return response.data;
   },
 
@@ -69,17 +69,17 @@ export const authService = {
    * Customer addresses
    */
   async getAddresses() {
-    const response = await api.get('/v1/site/addresses');
+    const response = await api.get('/v1/website/addresses');
     return response.data?.data || response.data;
   },
 
   async addAddress(addressData) {
-    const response = await api.post('/v1/site/addresses', addressData);
+    const response = await api.post('/v1/website/addresses', addressData);
     return response.data?.data || response.data;
   },
 
   async deleteAddress(addressId) {
-    const response = await api.delete(`/v1/site/addresses/${addressId}`);
+    const response = await api.delete(`/v1/website/addresses/${addressId}`);
     return response.data;
   },
 };

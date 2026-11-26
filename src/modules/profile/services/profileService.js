@@ -52,12 +52,12 @@ const toProfilePayload = (profile = {}) => {
 
 export const profileService = {
   async getUser() {
-    const response = await api.get('/v1/site/profile');
+    const response = await api.get('/v1/website/profile');
     return unwrap(response);
   },
 
   async getAddresses() {
-    const response = await api.get('/v1/site/addresses');
+    const response = await api.get('/v1/website/addresses');
     return unwrapList(response).map(normalizeAddress);
   },
 
@@ -94,31 +94,31 @@ export const profileService = {
   },
 
   updateProfile(payload) {
-    return api.post('/v1/site/profile', toProfilePayload(payload)).then(unwrap);
+    return api.post('/v1/website/profile', toProfilePayload(payload)).then(unwrap);
   },
 
   changePassword(payload) {
-    return api.put('/v1/site/profile/password', payload).then(unwrap);
+    return api.put('/v1/website/profile/password', payload).then(unwrap);
   },
 
   submitReview(payload) {
-    return api.post('/v1/site/reviews', payload);
+    return api.post('/v1/website/reviews', payload);
   },
 
   createAddress(payload) {
-    return api.post('/v1/site/addresses', toAddressPayload(payload)).then((response) => normalizeAddress(unwrap(response)));
+    return api.post('/v1/website/addresses', toAddressPayload(payload)).then((response) => normalizeAddress(unwrap(response)));
   },
 
   updateAddress(id, payload) {
-    return api.put(`/v1/site/addresses/${encodeURIComponent(String(id))}`, toAddressPayload(payload)).then((response) => normalizeAddress(unwrap(response)));
+    return api.put(`/v1/website/addresses/${encodeURIComponent(String(id))}`, toAddressPayload(payload)).then((response) => normalizeAddress(unwrap(response)));
   },
 
   setDefaultAddress(id) {
-    return api.patch(`/v1/site/addresses/${encodeURIComponent(String(id))}/set-default`).then((response) => normalizeAddress(unwrap(response)));
+    return api.patch(`/v1/website/addresses/${encodeURIComponent(String(id))}/set-default`).then((response) => normalizeAddress(unwrap(response)));
   },
 
   deleteAddress(id) {
-    return api.delete(`/v1/site/addresses/${encodeURIComponent(String(id))}`);
+    return api.delete(`/v1/website/addresses/${encodeURIComponent(String(id))}`);
   },
 
 };

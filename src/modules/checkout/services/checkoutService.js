@@ -16,7 +16,7 @@ export const checkoutService = {
   // Both calls resolve with the full axios response: the checkout safety helpers
   // (extractCreatedOrder / extractPaymentUrl) read `response.data` and the HTTP status.
   async createOrder(orderData, idempotencyKey) {
-    return api.post('/v1/site/orders', toSiteOrderPayload(orderData), checkoutRequestOptions(idempotencyKey));
+    return api.post('/v1/website/orders', toSiteOrderPayload(orderData), checkoutRequestOptions(idempotencyKey));
   },
 
   createPaytabsCheckout(payload, idempotencyKey) {

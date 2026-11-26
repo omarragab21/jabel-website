@@ -440,11 +440,10 @@ const handleSubmit = async () => {
     startCooldown(30);
   } catch (err) {
     console.error('Contact submission error', err);
-    errorMsg.value = err.response?.data?.message || (
-      currentLang.value === 'ar'
-        ? 'حدث خطأ أثناء إرسال الرسالة، يرجى المحاولة مرة أخرى لاحقاً.'
-        : 'An error occurred while sending your message. Please try again later.'
-    );
+    // The server's message is English and technical (e.g. "Validation error."), so the page shows its own text.
+    errorMsg.value = currentLang.value === 'ar'
+      ? 'حدث خطأ أثناء إرسال الرسالة، يرجى التحقق من البيانات والمحاولة مرة أخرى.'
+      : 'An error occurred while sending your message. Please check your details and try again.';
   } finally {
     isSubmitting.value = false;
   }

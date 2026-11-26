@@ -180,7 +180,7 @@ const trapTab = (event) => {
 
 .app-dialog-btn.primary:active { background: var(--color-button-active); }
 .app-dialog-btn.primary.danger { background: #e53333; }
-.app-dialog-btn.secondary { background: #ffffff; color: #000000; border: 1.5px solid #000000; }
+.app-dialog-btn.secondary { background: #ffffff; color: #000000; border: 1.5px solid var(--color-brand-primary, #000000); }
 .app-dialog-btn.secondary:hover { background: #f8fafc; }
 
 .app-dialog-actions:not(.single) .primary { order: 1; }

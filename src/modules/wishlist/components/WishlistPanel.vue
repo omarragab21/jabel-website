@@ -109,7 +109,7 @@ const getImageUrl = (path, id) => {
     return rawPath;
   }
   if (!rawPath) return '/brand/jabel-icon.png';
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api';
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${rawPath}`;
 };
 
@@ -372,11 +372,11 @@ onMounted(async () => {
   flex: none;
 }
 
-/* Outline heart (Font Awesome regular), black, nothing inside */
+/* Outline heart (Font Awesome regular) in the brand colour, nothing inside */
 .empty-heart-icon {
   font-size: 36px;
   line-height: 1;
-  color: #000000;
+  color: var(--color-brand-primary, #000000);
 }
 
 .empty-text-container {

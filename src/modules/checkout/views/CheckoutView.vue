@@ -81,7 +81,7 @@
                 <!-- empty state (same design as the empty cart): no saved address yet -->
                 <div v-else-if="displayAddresses.length === 0" class="address-empty-card" data-testid="address-empty-state">
                   <div class="address-empty-icon">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/>
                       <circle cx="12" cy="9.5" r="2.5"/>
                     </svg>
@@ -1118,7 +1118,8 @@ const buildOrderData = () => {
     // The API rejects a product listed twice, so option lines of one product
     // become a single item; their chosen options go in that item's `description`.
     items: describeOrderItems(mergeOrderItems(cartState.items.map(item => ({
-      product_id: item.id,
+      product_id: item.variant_id ?? item.id,
+      name: item.name || item.name_en || item.name_ar || undefined,
       quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
       unit_price: getItemUnitPrice(item, cartState.items),
       ...(item.offer_id ? { offer_id: Number(item.offer_id) } : {}),
@@ -1315,7 +1316,7 @@ const getImageUrl = (path, id) => {
     return rawPath;
   }
   if (!rawPath) return '/brand/jabel-icon.png';
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api';
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${rawPath}`;
 };
 

@@ -666,7 +666,7 @@
                         <span v-if="item.choices.length > 1" class="prod-choice-qty" dir="ltr">×{{ choice.quantity }}</span>
                         <SelectedOptionsChips :options="choice.options" compact />
                       </div>
-                      <!-- Delivered orders only: rate this product (POST /v1/site/reviews) -->
+                      <!-- Delivered orders only: rate this product (POST /v1/website/reviews) -->
                       <button
                         v-if="canRateSelectedOrder"
                         type="button"
@@ -2722,7 +2722,7 @@ const getImageUrl = (i) => {
   const p = typeof i === 'object' ? (i.image_path || i.image || i.url || '') : i;
   if (!p) return '/brand/jabel-icon.png';
   if (typeof p === 'string' && (p.startsWith('http') || p.startsWith('/'))) return p;
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api';
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${p}`;
 };
 </script>
@@ -3232,7 +3232,7 @@ const getImageUrl = (i) => {
   padding: 8px 16px;
   height: 37px;
   background: #FFFFFF;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-brand-primary, #000000);
   border-radius: 6px;
   font-family: 'IBM Plex Sans Arabic', sans-serif;
   font-style: normal;
@@ -4275,7 +4275,7 @@ html[dir="ltr"] .input-relative select {
 .empty-orders-card .empty-icon {
   font-size: 48px;
   margin-bottom: 12px;
-  opacity: 0.3;
+  color: var(--color-brand-primary, #000000);
 }
 
 /* ==========================================================================
@@ -5023,7 +5023,7 @@ html[dir="ltr"] .input-relative select {
   padding: 16px 32px;
   height: 56px;
   background: #FFFFFF;
-  border: 1.5px solid #000000;
+  border: 1.5px solid var(--color-brand-primary, #000000);
   border-radius: 6px;
   font-family: 'IBM Plex Sans Arabic', sans-serif;
   font-style: normal;
@@ -5757,6 +5757,7 @@ html[dir="ltr"] .country-readonly-input {
 
 .notifications-empty .empty-icon {
   font-size: 32px;
+  color: var(--color-brand-primary, #000000);
 }
 
 @media (max-width: 768px) {
@@ -5925,7 +5926,7 @@ html[dir="ltr"] .country-readonly-input {
   min-width: 138px;
   height: 45px;
   background: #FFFFFF;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-brand-primary, #000000);
   border-radius: 6px;
   font-family: 'IBM Plex Sans Arabic', sans-serif;
   font-style: normal;
@@ -6614,7 +6615,7 @@ html[dir="ltr"] .country-readonly-input {
   padding: 6px 16px;
   height: 36px;
   background: #FFFFFF;
-  border: 1.5px solid #000000;
+  border: 1.5px solid var(--color-brand-primary, #000000);
   border-radius: 6px;
   font-family: 'IBM Plex Sans Arabic', sans-serif;
   font-style: normal;
@@ -7487,7 +7488,7 @@ html[dir="rtl"] .input-relative select ~ .fa-chevron-down {
   min-width: 160px;
   height: 48px;
   background: #FFFFFF;
-  border: 1.5px solid #000000;
+  border: 1.5px solid var(--color-brand-primary, #000000);
   border-radius: 6px;
   cursor: pointer;
   color: #000000;

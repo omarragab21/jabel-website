@@ -6,12 +6,12 @@ import { renderSeoHtml } from '../src/domain/site/seoHtml.js';
 
 export const config = { runtime: 'edge' };
 
-const BACKEND = 'https://backend-jabal.be-kite.com';
+const BACKEND = 'https://backend-tijara-plus-stage.be-kite.com';
 const SHELL_HEADER = 'x-seo-shell';
 
 const fetchSettings = async () => {
   try {
-    const response = await fetch(`${BACKEND}/api/v1/site/settings`, {
+    const response = await fetch(`${BACKEND}/api/v1/website/settings`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(2500),
     });

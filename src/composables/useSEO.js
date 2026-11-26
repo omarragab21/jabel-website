@@ -1,31 +1,26 @@
 import { watchEffect } from 'vue';
 import { siteIdentity, siteNameText, siteSeo } from '../store/siteIdentity.js';
 import { absoluteImageUrl } from '../domain/site/seoMeta.js';
-import { JABEL_SEO } from '../domain/site/seoDefaults.js';
-
-// Jabel's own text (domain/site/seoDefaults.js), in the language being shown; the logo is the share image.
-const defaultSeo = (lang) => ({ ...JABEL_SEO[lang === 'en' ? 'en' : 'ar'], image: '/brand/jabel-logo.png' });
 
 // The first filled value. `siteWide` pages (the home page) let the dashboard's SEO text win over the page's own text;
 // every other page keeps its own text and uses the dashboard's only where it has none.
-const firstFilled = (...values) => values.find((value) => typeof value === 'string' && value.trim() !== '');
+const firstFilled = (...values) => values.find((value) => typeof value === 'string' && value.trim() !== '') || '';
 
 export function useSEO(options = {}) {
   watchEffect(() => {
     const origin = window.location.origin;
     const seo = siteSeo.value;
-    const DEFAULT_SEO = defaultSeo(siteIdentity.lang);
     // The main logo from the dashboard is the share image until a dedicated one is uploaded.
     const logo = typeof siteIdentity.settings?.logo === 'string' ? siteIdentity.settings.logo : '';
     const own = options.siteWide ? [seo, options] : [options, seo];
     const brand = siteNameText.value || 'جبل Jabel';
     const seoTitle = options.siteWide
-      ? firstFilled(seo.title, options.seoTitle, options.title && `${options.title} | ${brand}`, DEFAULT_SEO.title)
-      : firstFilled(options.seoTitle, options.title && `${options.title} | ${brand}`, seo.title, DEFAULT_SEO.title);
-    const description = firstFilled(...own.map((source) => source.description), DEFAULT_SEO.description);
-    const keywords = firstFilled(...own.map((source) => source.keywords), DEFAULT_SEO.keywords);
-    const rawImage = firstFilled(...own.map((source) => source.image), logo) || DEFAULT_SEO.image;
-    const image = absoluteImageUrl(rawImage, origin) || absoluteImageUrl(DEFAULT_SEO.image, origin);
+      ? firstFilled(seo.title, options.seoTitle, options.title && `${options.title} | ${brand}`, '')
+      : firstFilled(options.seoTitle, options.title && `${options.title} | ${brand}`, seo.title, '');
+    const description = firstFilled(...own.map((source) => source.description), '');
+    const keywords = firstFilled(...own.map((source) => source.keywords), '');
+    const rawImage = firstFilled(...own.map((source) => source.image), logo) || '';
+    const image = absoluteImageUrl(rawImage, origin);
     const url = options.url || origin;
 
     // Browser tab title: the site name from the dashboard, in the language being shown
@@ -121,17 +116,15 @@ function injectJSONLD(schemaData) {
 // The shop for Google (schema.org Pharmacy). Contact details come from the dashboard; nothing is made up.
 export function getStoreSchema(settings = {}, origin = '') {
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
-  const logo = absoluteImageUrl(text(settings?.logo), origin) || absoluteImageUrl('/brand/jabel-logo.png', origin);
+  const logo = absoluteImageUrl(text(settings?.logo), origin);
   const address = text(settings?.address_en) || text(settings?.address_ar);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Pharmacy',
-    'name': 'صيدليات الجبل | Al-Jabal Pharmacies',
-    'alternateName': 'Dr. Jable',
+    'name': text(settings?.site_name_ar) || text(settings?.site_name_en) || text(settings?.site_name),
     'image': logo,
     'logo': logo,
     'url': origin,
-    'description': JABEL_SEO.ar.description,
   };
   const phone = text(settings?.support_phone) || text(settings?.site_contact_phone);
   const email = text(settings?.support_email) || text(settings?.email);

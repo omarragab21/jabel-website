@@ -56,7 +56,7 @@ const VALID_RETURN_CONDITIONS = new Set(['unopened', 'opened', 'damaged']);
 
 export const returnsService = {
   async listMine() {
-    const response = await api.get('/v1/site/returns');
+    const response = await api.get('/v1/website/returns');
     return unwrapList(response.data)
       .filter((raw) => isOwnedByCurrentCustomer(raw))
       .map(normalizeReturn);
@@ -65,7 +65,7 @@ export const returnsService = {
   async getById(id) {
     const safeId = encodeURIComponent(String(id ?? '').trim());
     if (!safeId) throw new Error(pickText('رقم طلب الإرجاع غير صالح', 'Invalid return request number'));
-    const response = await api.get(`/v1/site/returns/${safeId}`);
+    const response = await api.get(`/v1/website/returns/${safeId}`);
     const raw = response.data?.data ?? response.data;
     if (raw && typeof raw === 'object' && !isOwnedByCurrentCustomer(raw)) {
       const error = new Error(pickText('غير مصرح بالوصول إلى طلب الإرجاع هذا', 'You are not authorized to access this return request'));
@@ -107,7 +107,7 @@ export const returnsService = {
       }
     }
 
-    const response = await api.post(`/v1/site/orders/${safeOrderId}/returns`, {
+    const response = await api.post(`/v1/website/orders/${safeOrderId}/returns`, {
       reason: String(payload.reason || '').trim().slice(0, 1000),
       items: [...consolidated.values()],
     });

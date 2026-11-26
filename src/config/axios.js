@@ -2,7 +2,7 @@ import axios from 'axios';
 import { clearCustomerToken, getCustomerToken } from '../utils/customerSession.js';
 import { replaceBrandNameDeep } from '../utils/brandName.js';
 
-const serverUrl = 'https://backend-jabal.be-kite.com/api';
+const serverUrl = 'https://backend-tijara-plus-stage.be-kite.com/api';
 const envUrl = import.meta.env.VITE_API_BASE_URL;
 
 const isBrowser = typeof window !== 'undefined';
@@ -148,7 +148,7 @@ const finalizeMetric = (config, overrides = {}) => {
 api.interceptors.response.use(
   response => {
     finalizeMetric(response.config, { status: response.status });
-    if (getRequestPath(response.config).startsWith('/v1/site/products')) {
+    if (getRequestPath(response.config).startsWith('/v1/website/products')) {
       performanceMark('jabel:products-api-complete');
     }
     response.data = replaceBrandNameDeep(response.data);
@@ -164,13 +164,16 @@ api.interceptors.response.use(
       || (error.response?.status === 500 && error.response?.data?.message === 'Unauthenticated.');
     if (isUnauthenticated) {
       const cleanPath = getRequestPath(error.config);
-      const isAuthCheckPath = /^\/(v1\/site\/(orders|returns|reviews|profile|addresses)|v1\/user|frontend\/(user|profile|orders|returns|addresses|wallet))(\/|$)/.test(cleanPath);
+      // The customer endpoints (the ones that need a login). A 401 there means the token expired or was revoked,
+      // so the session is dropped and the app is told (it then shows the visitor as logged out).
+      const isAuthCheckPath = /^\/(v1\/(website|mobile)\/(orders|returns|reviews|profile|addresses|wishlists)|v1\/user|frontend\/(user|profile|orders|returns|addresses|wallet))(\/|$)/.test(cleanPath);
       if (isAuthCheckPath) {
         clearCustomerToken();
         getStorage()?.removeItem('c_user');
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.removeItem('c_user');
         }
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('customer-session-expired'));
       }
     }
     return Promise.reject(error);

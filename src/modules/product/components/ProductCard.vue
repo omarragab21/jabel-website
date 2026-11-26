@@ -255,7 +255,7 @@ const getImageUrl = (path, id) => {
     return rawPath;
   }
   if (!rawPath) return '/brand/jabel-icon.png';
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-jabal.be-kite.com/api';
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${rawPath}`;
 };
 

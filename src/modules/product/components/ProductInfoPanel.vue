@@ -52,6 +52,37 @@
               </div>
             </div>
 
+            <!-- Variants: the options are chosen right here on the page; the price, stock and pictures follow the choice -->
+            <div v-if="optionGroups.length" class="variant-picker" data-testid="variant-picker">
+              <div v-for="group in optionGroups" :key="group.key" class="variant-group" :data-group="group.key">
+                <div class="variant-group-head">
+                  <span class="variant-group-name">{{ group.name }}</span>
+                  <span class="variant-group-value">{{ selectedOptionName(group) }}</span>
+                </div>
+                <div class="variant-options" role="radiogroup" :aria-label="group.name">
+                  <button
+                    v-for="option in group.options"
+                    :key="option.id"
+                    type="button"
+                    role="radio"
+                    class="variant-option"
+                    :class="{
+                      'is-selected': optionSelection[group.key] === option.id,
+                      'is-soldout': !isOptionInStock(group.key, option.id),
+                      'is-swatch': group.isColor && option.hex,
+                    }"
+                    :aria-checked="optionSelection[group.key] === option.id"
+                    :title="option.name"
+                    :data-testid="`variant-option-${option.id}`"
+                    @click="emit('select-option', { group: group.key, option: option.id })"
+                  >
+                    <span v-if="group.isColor && option.hex" class="variant-swatch" :style="{ background: option.hex }" aria-hidden="true"></span>
+                    <span class="variant-option-text">{{ option.name }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <!-- Divider Line -->
             <div v-if="productFeatures.length > 0" class="section-divider"></div>
 
@@ -95,7 +126,7 @@ import starFilledIcon from '../../../assets/pd-star-filled.svg';
 import starEmptyIcon from '../../../assets/pd-star-empty.svg';
 import checkIcon from '../../../assets/pd-check.svg';
 import bagIcon from '../../../assets/pd-bag.svg';
-const props = defineProps({ product: { type: Object, required: true }, locale: { type: String, required: true }, localized: { type: Function, required: true }, computedRatingCount: { type: [Number, String], default: 0 }, computedAverageRating: { type: [Number, String], default: 0 }, formatPrice: { type: Function, required: true }, currentPrice: { type: [Number, String], default: 0 }, bundleDeal: { type: Object, default: null }, currency: { type: String, default: '' }, riyalIcon: { type: String, default: '' }, productFeatures: { type: Array, default: () => [] }, colorOptions: { type: Array, default: () => [] }, selectedColorName: { type: String, default: '' }, isLightColor: { type: Function, required: true }, selectableAttributes: { type: Array, default: () => [] }, selectedAttributes: { type: Object, default: () => ({}) }, optionGroups: { type: Array, default: () => [] }, optionSelection: { type: Object, default: () => ({}) }, isProductInStock: { type: Boolean, default: false }, quantity: { type: Number, default: 1 } });
+const props = defineProps({ product: { type: Object, required: true }, locale: { type: String, required: true }, localized: { type: Function, required: true }, computedRatingCount: { type: [Number, String], default: 0 }, computedAverageRating: { type: [Number, String], default: 0 }, formatPrice: { type: Function, required: true }, currentPrice: { type: [Number, String], default: 0 }, bundleDeal: { type: Object, default: null }, currency: { type: String, default: '' }, riyalIcon: { type: String, default: '' }, productFeatures: { type: Array, default: () => [] }, colorOptions: { type: Array, default: () => [] }, selectedColorName: { type: String, default: '' }, isLightColor: { type: Function, required: true }, selectableAttributes: { type: Array, default: () => [] }, selectedAttributes: { type: Object, default: () => ({}) }, optionGroups: { type: Array, default: () => [] }, optionSelection: { type: Object, default: () => ({}) }, isProductInStock: { type: Boolean, default: false }, isOptionInStock: { type: Function, default: () => true }, quantity: { type: Number, default: 1 } });
 const emit = defineEmits(['open-share', 'select-image', 'select-color', 'select-attribute', 'select-option', 'update:quantity', 'add-to-cart']);
 const { product, locale, localized, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, isProductInStock, quantity } = toRefs(props);
 // Show the sub-category when the product has one, otherwise its category.
@@ -113,4 +144,5 @@ const hasDiscount = computed(() => Number(product.value?.price) > Number(shownPr
 const increaseQuantity = () => emit('update:quantity', quantity.value + 1);
 const decreaseQuantity = () => emit('update:quantity', quantity.value > 1 ? quantity.value - 1 : quantity.value);
 const handleAddToCart = () => emit('add-to-cart');
+const selectedOptionName = (group) => group.options.find((option) => option.id === props.optionSelection[group.key])?.name || '';
 </script>
