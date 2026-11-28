@@ -182,6 +182,10 @@ export const applyVariant = (product, variant, model) => {
     variant_id: variant.id,
     price: variant.price,
     sale_price: variant.sale_price,
+    // The product's own API prices must not survive: the add-to-cart dialog reads final_price first,
+    // so a 10 variant of a 20 product showed 20 there.
+    final_price: variant.sale_price,
+    discount_price: variant.has_discount ? variant.sale_price : null,
     has_discount: variant.has_discount,
     discount: variant.discount_percent,
     discount_info: variant.has_discount

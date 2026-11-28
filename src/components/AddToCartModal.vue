@@ -132,6 +132,9 @@ const displayPrice = computed(() => {
   if (!product.value) return '0';
   // The API's final price already includes the discount; the product page also
   // passes an already-discounted `price`, so discounting again would show too little.
+  // sale_price is the price actually charged (for a variant: the variant's own, offer included).
+  const salePrice = Number(product.value.sale_price);
+  if (salePrice > 0) return formatPrice(salePrice, { fraction: 'none' });
   const apiFinalPrice = Number(product.value.final_price);
   if (apiFinalPrice > 0) return formatPrice(apiFinalPrice, { fraction: 'none' });
   const price = Number(product.value.price) || 0;
