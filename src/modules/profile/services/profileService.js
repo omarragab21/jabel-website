@@ -85,12 +85,13 @@ export const profileService = {
     return Array.isArray(data) ? data : Object.entries(data || {}).map(([key, value]) => ({ key, value }));
   },
 
+  // The API has no countries; cities come from /v1/website/cities.
   async getCountries() {
     return [];
   },
 
   async getCities(params = {}) {
-    return [];
+    return settingsService.getCities(params).catch(() => []);
   },
 
   updateProfile(payload) {
@@ -99,6 +100,15 @@ export const profileService = {
 
   changePassword(payload) {
     return api.put('/v1/website/profile/password', payload).then(unwrap);
+  },
+
+  /** Removes the customer's avatar (DELETE /v1/website/profile/avatar). */
+  deleteAvatar() {
+    return api.delete('/v1/website/profile/avatar').then(unwrap);
+  },
+
+  getAddress(id) {
+    return api.get(`/v1/website/addresses/${encodeURIComponent(String(id))}`).then((response) => normalizeAddress(unwrap(response)));
   },
 
   submitReview(payload) {

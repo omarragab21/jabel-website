@@ -131,6 +131,37 @@ export const optionHasStock = (model, groupKey, optionId) => model.variants.some
 ));
 
 /**
+ * Every picture of every variant, for the «Product images» gallery under the page:
+ * [{ src, variantId, label }], each picture once, in the order the options are shown on the page
+ * (30 ml, 50 ml, 250 ml...); variants without options keep their order with the main one first.
+ * `label` names the variant by its options ("50 ml", "Red / M"); it is '' for a variant without options.
+ */
+export const variantGallery = (model) => {
+  const variants = Array.isArray(model?.variants) ? model.variants : [];
+  const groups = Array.isArray(model?.groups) ? model.groups : [];
+  const rank = (variant) => groups.map((group) => {
+    const option = variant.options.find((item) => item.group === group.key);
+    const index = option ? group.options.findIndex((item) => item.id === option.id) : -1;
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  });
+  const compare = (a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    for (let i = 0; i < ra.length; i += 1) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+    return Number(b.is_main) - Number(a.is_main);
+  };
+  const ordered = [...variants].sort(compare);
+  const seen = new Set();
+  return ordered.flatMap((variant) => variant.images
+    .filter((src) => src && !seen.has(src) && seen.add(src))
+    .map((src) => ({
+      src,
+      variantId: variant.id,
+      label: variant.options.map((option) => option.name).join(' / '),
+    })));
+};
+
+/**
  * The product as the page and the cart see it for the chosen variant: the variant's price, offer price,
  * stock and pictures, plus `variant_id` (what an order item carries) and `selectedOptions` (what the cart shows).
  */

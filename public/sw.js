@@ -1,11 +1,17 @@
 /* Jabel static-asset cache. API requests are never intercepted. */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const STATIC_CACHE = `jb-static-${VERSION}`;
 const IMAGE_CACHE = `jb-images-${VERSION}`;
+// When each cached image was stored (one tiny entry per image), so an old copy is refreshed in the background.
+const IMAGE_META_CACHE = `jb-images-meta-${VERSION}`;
 const PAGE_CACHE = `jb-pages-${VERSION}`;
-const KNOWN_CACHES = [STATIC_CACHE, IMAGE_CACHE, PAGE_CACHE];
+const KNOWN_CACHES = [STATIC_CACHE, IMAGE_CACHE, IMAGE_META_CACHE, PAGE_CACHE];
 
-const MAX_IMAGES = 250;
+// Images: every picture of the site, whatever server it comes from (products, categories, banners, logos,
+// CSS backgrounds…). A cached picture is shown at once with no network request; once it is older than
+// IMAGE_MAX_AGE_MS it is still shown, and a fresh copy is fetched in the background for the next visit.
+const MAX_IMAGES = 400;
+const IMAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const NAVIGATION_TIMEOUT_MS = 4000;
 // Vite emits content-hashed files (name-AbC123xy.js), which can never change.
 const HASHED_ASSET = /^\/assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|ttf|png|jpe?g|webp|avif|svg|gif)$/;
@@ -28,6 +34,67 @@ const trim = async (cacheName, max) => {
 };
 
 const cacheable = (response) => response && (response.ok || response.type === 'opaque');
+
+const isImageRequest = (request, url) => request.destination === 'image'
+  || /^\/(?:public\/)?storage\//.test(url.pathname)
+  || /\.(?:png|jpe?g|webp|avif|gif|svg|ico|bmp)$/i.test(url.pathname);
+
+const storedAt = async (key) => {
+  const meta = await caches.open(IMAGE_META_CACHE);
+  const entry = await meta.match(key);
+  if (!entry) return 0;
+  const time = Number(await entry.text());
+  return Number.isFinite(time) ? time : 0;
+};
+
+// The oldest pictures go first once there are more than MAX_IMAGES (cache keys keep the order they were added).
+const trimImages = async (max = MAX_IMAGES) => {
+  const [images, meta] = await Promise.all([caches.open(IMAGE_CACHE), caches.open(IMAGE_META_CACHE)]);
+  const keys = await images.keys();
+  const extra = keys.slice(0, Math.max(0, keys.length - max));
+  await Promise.all(extra.flatMap((key) => [images.delete(key), meta.delete(key.url)]));
+};
+
+const storeImage = async (request, response) => {
+  if (!cacheable(response)) return;
+  const [images, meta] = await Promise.all([caches.open(IMAGE_CACHE), caches.open(IMAGE_META_CACHE)]);
+  try {
+    // put() replaces an existing copy and appends it (Cache API spec), so a refreshed picture moves to the
+    // newest end and the ones in use are the last to be trimmed.
+    await images.put(request, response);
+    await meta.put(request.url, new Response(String(Date.now())));
+    await trimImages();
+  } catch {
+    // Storage full: drop the older half and carry on; the picture itself was already shown.
+    await trimImages(Math.floor(MAX_IMAGES / 2)).catch(() => {});
+  }
+};
+
+const keepAlive = (event, promise) => {
+  const quiet = promise.catch(() => {});
+  try { event.waitUntil(quiet); } catch { /* the event already ended; the promise still runs */ }
+  return quiet;
+};
+
+const fetchAndStoreImage = async (event) => {
+  const response = await fetch(event.request);
+  if (cacheable(response)) keepAlive(event, storeImage(event.request, response.clone()));
+  return response;
+};
+
+const cachedImage = async (event) => {
+  const { request } = event;
+  let hit;
+  try {
+    hit = await (await caches.open(IMAGE_CACHE)).match(request);
+  } catch {
+    hit = undefined;
+  }
+  if (!hit) return fetchAndStoreImage(event);
+  const age = Date.now() - await storedAt(request.url).catch(() => 0);
+  if (age > IMAGE_MAX_AGE_MS) keepAlive(event, fetchAndStoreImage(event));
+  return hit;
+};
 
 const cacheFirst = async (request, cacheName) => {
   const cache = await caches.open(cacheName);
@@ -81,16 +148,23 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
 
-  if (!sameOrigin) {
-    if (!EXTERNAL_HOSTS.includes(url.hostname)) return;
-    // Only static-looking external requests; the backend's JSON API is left alone.
-    if (url.hostname === 'backend-tijara-plus-stage.be-kite.com' && request.destination !== 'image') return;
-    if (request.destination === 'image') event.respondWith(staleWhileRevalidate(event, IMAGE_CACHE, MAX_IMAGES));
-    else event.respondWith(staleWhileRevalidate(event, STATIC_CACHE));
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
+
+  // Every picture, from this site or any other server (an image opened as a page, and the build's hashed
+  // files, which already have their own cache, are left out).
+  if (request.mode !== 'navigate' && !(sameOrigin && HASHED_ASSET.test(url.pathname)) && isImageRequest(request, url)) {
+    event.respondWith(cachedImage(event));
     return;
   }
 
-  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
+  if (!sameOrigin) {
+    if (!EXTERNAL_HOSTS.includes(url.hostname)) return;
+    // Only static-looking external requests; the backend's JSON API is left alone.
+    if (url.hostname === 'backend-tijara-plus-stage.be-kite.com') return;
+    event.respondWith(staleWhileRevalidate(event, STATIC_CACHE));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     // Real files (sitemap.xml, feeds, verification files) are not the SPA shell.
@@ -100,10 +174,6 @@ self.addEventListener('fetch', (event) => {
   }
   if (HASHED_ASSET.test(url.pathname) || url.pathname.startsWith('/fonts/')) {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
-    return;
-  }
-  if (request.destination === 'image' || url.pathname.startsWith('/storage/')) {
-    event.respondWith(staleWhileRevalidate(event, IMAGE_CACHE, MAX_IMAGES));
     return;
   }
   if (['script', 'style', 'font'].includes(request.destination)) {

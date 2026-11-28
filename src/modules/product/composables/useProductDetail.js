@@ -10,6 +10,7 @@ import { useLocalized } from '../../../composables/useLocalized';
 import { useSettings } from '../../../composables/useSettings';
 import { PRODUCT_TABS_KEY, resolveProductTabs, tabTitle } from '../../../domain/product/productTabs';
 import { useSEO } from '../../../composables/useSEO';
+import { useApiUpdates } from '../../../composables/useApiUpdates';
 import { trackViewContent } from '../../../utils/metaPixel';
 import { productService } from '../services/productService';
 import { normalizeSiteReview } from '../../../services/siteDataMappers';
@@ -25,6 +26,7 @@ import {
   optionHasStock,
   resolveVariant,
   selectionOfVariant,
+  variantGallery,
 } from '../../../domain/product/productVariants';
 export function useProductDetail() {
 const { getActiveOfferForProduct, calculatePriceWithOffer, fetchOffers, getBundleDeal } = useOffers();
@@ -142,6 +144,10 @@ const tabHasContent = (source) => ({
   shipping: () => hasProductContent('shipping_info'),
 }[source]?.() ?? false);
 
+// Every picture of every variant, labelled with its variant, for the «Product images» tab under the page.
+const variantImages = computed(() => variantGallery(variantModel.value).map((item) => ({ ...item, src: getImageUrl(item.src, loadedProduct.value?.id) })));
+const hasPictureGallery = computed(() => variantImages.value.length > 1);
+
 const tabOptions = computed(() => {
   // Tabs, their order and their names come from the dashboard (Settings > Product details).
   const lang = locale.value === 'ar' ? 'ar' : 'en';
@@ -149,6 +155,8 @@ const tabOptions = computed(() => {
     .filter((tab) => tabHasContent(tab.source))
     .map((tab) => ({ id: tab.id, label: tabTitle(tab, lang) }));
   tabs.push({ id: 'reviews', label: locale.value === 'ar' ? 'التقييمات' : 'Reviews' });
+  // Product pictures come last (reviews second to last) and only when the variants have more than one picture.
+  if (hasPictureGallery.value) tabs.push({ id: 'images', label: locale.value === 'ar' ? 'صور المنتج' : 'Product images' });
   return tabs;
 });
 
@@ -179,15 +187,17 @@ watch(tabOptions, (tabs) => {
 }, { immediate: true });
 
 // Multi-Image Gallery
+// The gallery beside the name shows the product's own pictures; the variants' pictures are in the «Product images» tab.
 const allImages = computed(() => {
   const images = [];
-  const pId = product.value?.id;
-  if (product.value?.images && Array.isArray(product.value.images) && product.value.images.length > 0) {
-    product.value.images.forEach(img => {
+  const source = loadedProduct.value;
+  const pId = source?.id;
+  if (source?.images && Array.isArray(source.images) && source.images.length > 0) {
+    source.images.forEach(img => {
       images.push(getImageUrl(img, pId));
     });
-  } else if (product.value?.image) {
-    images.push(getImageUrl(product.value.image, pId));
+  } else if (source?.image) {
+    images.push(getImageUrl(source.image, pId));
   }
 
   return images.length ? images : ['/brand/jabel-icon.png'];
@@ -309,6 +319,14 @@ const selectOption = (groupKey, optionId) => {
   currentImageIndex.value = 0;
 };
 
+// «Select» in the product images popup: choose the variant that owns the picture.
+const selectVariantById = (variantId) => {
+  const variant = variantModel.value.variants.find((item) => String(item.id) === String(variantId));
+  if (!variant) return;
+  variantSelection.value = selectionOfVariant(variant);
+  currentImageIndex.value = 0;
+};
+
 const isOptionInStock = (groupKey, optionId) => optionHasStock(variantModel.value, groupKey, optionId);
 
 // The line is the chosen variant: its id is what the order carries, and each variant is its own cart line.
@@ -324,23 +342,37 @@ const goToProduct = (p) => {
 };
 
 // Fetch product data
-const fetchProduct = async (id) => {
+// quiet: a background update of the product already on screen: no loading state, and the visitor keeps the
+// variant and picture they chose (and the view is not reported again).
+const fetchProduct = async (id, { quiet = false } = {}) => {
   productController?.abort();
   productController = new AbortController();
   const controller = productController;
   const sequence = ++productRequestSequence;
-  loading.value = true;
-  currentImageIndex.value = 0;
+  if (!quiet) {
+    loading.value = true;
+    currentImageIndex.value = 0;
+  }
   try {
     const pData = await productService.getProductById(id, { signal: controller.signal });
     if (controller.signal.aborted || sequence !== productRequestSequence) return;
     if (pData && typeof pData === 'object' && !Array.isArray(pData) && pData.id) {
+      const keptSelection = quiet ? variantSelection.value : null;
       product.value = pData;
+      const model = buildVariantModel(pData);
+      if (quiet) {
+        // Keep the visitor's choice while that variant still exists.
+        const stillThere = model.variants.some((variant) => JSON.stringify(selectionOfVariant(variant)) === JSON.stringify(keptSelection));
+        if (!stillThere) variantSelection.value = selectionOfVariant(defaultVariant(model));
+        fetchRelated(product.value.category_id);
+        return;
+      }
       reviews.value = Array.isArray(pData.reviews) ? pData.reviews.map(normalizeSiteReview) : [];
+      // The approved reviews list (GET /v1/website/products/{id}/reviews) replaces the embedded copy when it loads.
+      if (pData.id) fetchReviews(pData.id);
       selectColor(colorOptions.value[0]?.name);
       // A link to a variant (/product/106: the 40-tablet pack) opens with that variant chosen; the product's own
       // id opens on its main variant.
-      const model = buildVariantModel(pData);
       const requested = model.variants.find((variant) => String(variant.id) === String(id));
       variantSelection.value = selectionOfVariant(requested || defaultVariant(model));
 
@@ -360,6 +392,7 @@ const fetchProduct = async (id) => {
     }
   } catch (err) {
     if (isCancelledRequest(err) || controller.signal.aborted || sequence !== productRequestSequence) return;
+    if (quiet) return; // the product on screen stays
     console.error('Failed to fetch product:', err);
     product.value = null;
     relatedProducts.value = [];
@@ -403,6 +436,9 @@ watch(() => route.params.id, (newId) => {
   if (newId) fetchProduct(newId);
 });
 
+// Rendered from the cached product at once; a newer copy from the background refresh updates it quietly.
+useApiUpdates(['/v1/website/products'], () => (route.params.id ? fetchProduct(route.params.id, { quiet: true }) : null));
+
 // Reviews submit logic
 const reviewForm = ref({ rating: 5, comment: '' });
 const isSubmittingReview = ref(false);
@@ -419,9 +455,8 @@ const submitReview = async () => {
     await productService.submitReview(route.params.id, reviewForm.value);
     reviewStatus.value = 'success';
     reviewMessage.value = locale.value === 'ar' ? 'شكراً لك! تم إرسال تقييمك بنجاح.' : 'Thank you! Your review has been submitted.';
-    if (route.params.id) {
-      fetchReviews(route.params.id);
-    }
+    const reviewedId = product.value?.id || route.params.id;
+    if (reviewedId) fetchReviews(reviewedId);
     setTimeout(() => {
       showAddReviewModal.value = false;
     }, 1500);
@@ -472,6 +507,6 @@ onUnmounted(() => {
   // Related products: options are chosen in the dialog, like any other product card.
   const addToCart = (productToAdd) => addProductToCart(productToAdd);
   return {
-    t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantModel, selectedVariant, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick
+    t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantModel, selectedVariant, variantImages, selectVariantById, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick
   };
 }

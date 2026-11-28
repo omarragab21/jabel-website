@@ -168,22 +168,6 @@
             <span class="password-hint">{{ t('auth.password_hint') }}</span>
           </div>
 
-          <div class="form-group">
-            <label>{{ t('auth.confirm_password') }}</label>
-            <div class="input-wrapper">
-              <input :type="showRegisterConfirm ? 'text' : 'password'" v-model="registerForm.password_confirmation" :placeholder="t('auth.password_placeholder')" autocomplete="new-password" data-testid="register-confirm-password" :aria-invalid="Boolean(errors.passwordConfirm)" />
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="input-icon"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-              <button type="button" class="eye-btn" @click="showRegisterConfirm = !showRegisterConfirm" :aria-label="showRegisterConfirm ? t('auth.hide_password') || 'Hide password' : t('auth.show_password') || 'Show password'">
-                <transition name="eye-anim" mode="out-in">
-                  <PasswordEyeIcon v-if="showRegisterConfirm" key="open" class="eye-svg eye-open-svg" />
-                  <svg v-else key="closed" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" class="eye-svg eye-closed-svg" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M6.57943 11.571C5.44335 11.0866 4.45814 10.4145 3.65023 9.73485L2.10996 11.2751C1.9883 11.3968 1.82831 11.4585 1.66831 11.4585H1.66742C1.50742 11.4585 1.34743 11.3976 1.22577 11.2751C0.981602 11.031 0.981602 10.6352 1.22577 10.391L2.7285 8.88828C1.75823 7.91822 1.20211 7.09769 1.14624 7.01356C0.954573 6.72606 1.032 6.33853 1.3195 6.14686C1.607 5.9552 1.99453 6.0327 2.1862 6.3202C2.21786 6.36687 5.40118 11.0419 9.99951 11.0419C14.5978 11.0419 17.7812 6.36689 17.8129 6.31939C18.0046 6.03272 18.3929 5.9552 18.6795 6.14686C18.9662 6.33853 19.0437 6.72608 18.8529 7.01275C18.797 7.09684 18.2413 7.9167 17.2718 8.88622L18.7766 10.391C19.0208 10.6352 19.0208 11.031 18.7766 11.2751C18.655 11.3968 18.495 11.4585 18.335 11.4585H18.3341C18.1741 11.4585 18.0141 11.3976 17.8924 11.2751L16.3502 9.73289C15.5425 10.4125 14.5574 11.0847 13.4215 11.5694L14.2868 13.0116C14.4643 13.3074 14.3684 13.6916 14.0726 13.8691C13.9718 13.9291 13.861 13.9583 13.7518 13.9583C13.5393 13.9583 13.3326 13.85 13.2151 13.655L12.2164 11.9904C11.5208 12.1801 10.7803 12.2911 9.99951 12.2911C9.21947 12.2911 8.47965 12.1811 7.78474 11.9917L6.78681 13.655C6.66931 13.85 6.4626 13.9583 6.2501 13.9583C6.14094 13.9583 6.03014 13.9299 5.9293 13.8691C5.63347 13.6916 5.53761 13.3074 5.71511 13.0116L6.57943 11.571Z" />
-                  </svg>
-                </transition>
-              </button>
-            </div>
-            <span v-if="errors.passwordConfirm" class="inline-error-msg">{{ errors.passwordConfirm }}</span>
-          </div>
 
           <button type="submit" class="submit-btn" :disabled="loading">
             <span v-if="loading" class="loading-content"><span class="button-spinner" aria-hidden="true"></span>{{ t('auth.loading') }}</span>
@@ -259,7 +243,6 @@ const globalSuccess = ref('')
 const resetSuccess = ref(false)
 const showLoginPassword = ref(false)
 const showRegisterPassword = ref(false)
-const showRegisterConfirm = ref(false)
 const rememberMe = ref(typeof localStorage !== 'undefined' && localStorage.getItem('c_remember') === 'true')
 
 const selectedCountry = ref('JO')
@@ -274,8 +257,7 @@ const registerForm = reactive({
   name: '',
   email: '',
   phone: '',
-  password: '',
-  password_confirmation: ''
+  password: ''
 })
 
 const forgotPasswordForm = reactive({
@@ -289,7 +271,6 @@ const errors = reactive({
   email: '',
   phone: '',
   password: '',
-  passwordConfirm: '',
   forgotEmail: ''
 })
 
@@ -302,7 +283,6 @@ const clearMessages = () => {
   errors.email = ''
   errors.phone = ''
   errors.password = ''
-  errors.passwordConfirm = ''
   errors.forgotEmail = ''
 }
 
@@ -364,14 +344,6 @@ const validateRegisterForm = () => {
     isValid = false;
   } else if (registerForm.password.length < 6) {
     errors.password = t('auth.password_min');
-    isValid = false;
-  }
-
-  if (!registerForm.password_confirmation) {
-    errors.passwordConfirm = t('auth.confirm_password_required');
-    isValid = false;
-  } else if (registerForm.password_confirmation !== registerForm.password) {
-    errors.passwordConfirm = t('auth.passwords_mismatch');
     isValid = false;
   }
   

@@ -345,10 +345,10 @@ const processPaytabsOrder = async () => {
     }
 
     // If paytabs/order verified payment but did not create the database order record,
-    // call /frontend/orders to guarantee the order appears in the CMS dashboard.
+    // call POST /v1/website/orders to guarantee the order appears in the CMS dashboard.
     if (!createdOrder?.order?.order_number && !createdOrder?.order?.orderNumber && (!createdOrder?.number || createdOrder?.number === 'CONFIRMED')) {
       try {
-        logPayment('Fallback CMS Order', 'Calling fallback POST /frontend/orders to ensure order in CMS dashboard');
+        logPayment('Fallback CMS Order', 'Calling fallback POST /v1/website/orders to ensure order in CMS dashboard');
         const orderResponse = await paymentService.createFallbackOrder(
           pendingOrderData,
           getIdempotencyConfig(record.idempotencyKey)

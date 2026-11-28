@@ -113,16 +113,6 @@ export const returnsService = {
     });
     return response.data;
   },
-
-  async listAll() {
-    const response = await api.get('/dashboard/returns');
-    return unwrapList(response.data).map(normalizeReturn);
-  },
-
-  async updateStatus(id, payload) {
-    const response = await api.patch(`/dashboard/returns/${id}/status`, payload);
-    return response.data;
-  },
 };
 
 export default returnsService;

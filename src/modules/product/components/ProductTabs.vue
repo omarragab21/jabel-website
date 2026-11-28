@@ -39,6 +39,15 @@
         :format-date="formatDate"
         :handle-add-review-click="handleAddReviewClick"
       />
+      <ProductImagesTab
+        v-if="activeTab === 'images'"
+        :locale="locale"
+        :images="variantImages"
+        :selected-variant-id="selectedVariantId"
+        :alt="productName"
+        :handle-image-error="handleImageError"
+        @select-variant="emit('select-variant', $event)"
+      />
     </div>
   </div>
 </template>
@@ -50,6 +59,7 @@ import ProductSpecificationsTab from './ProductSpecificationsTab.vue';
 import ProductInstallationTab from './ProductInstallationTab.vue';
 import ProductShippingTab from './ProductShippingTab.vue';
 import ProductReviewsTab from './ProductReviewsTab.vue';
+import ProductImagesTab from './ProductImagesTab.vue';
 
 const props = defineProps({
   product: { type: Object, default: null },
@@ -70,9 +80,13 @@ const props = defineProps({
   displayReviews: { type: Array, default: () => [] },
   formatDate: { type: Function, required: true },
   handleAddReviewClick: { type: Function, required: true },
+  variantImages: { type: Array, default: () => [] },
+  selectedVariantId: { type: [Number, String], default: null },
+  productName: { type: String, default: '' },
+  handleImageError: { type: Function, default: () => {} },
 });
 
-const emit = defineEmits(['update:active-tab']);
+const emit = defineEmits(['update:active-tab', 'select-variant']);
 const {
   product,
   tabOptions,
@@ -92,5 +106,9 @@ const {
   displayReviews,
   formatDate,
   handleAddReviewClick,
+  variantImages,
+  selectedVariantId,
+  productName,
+  handleImageError,
 } = toRefs(props);
 </script>

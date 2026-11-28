@@ -12,9 +12,9 @@
     @keydown.space.prevent="$emit('click', product)"
   >
     <!-- 1. Top Image with rounded corners & internal card padding -->
-    <div class="product-image-wrapper" :class="{ 'img-loading': !imageSettled }">
+    <div class="product-image-wrapper" :class="{ 'img-loading': !imageReady }">
       <img 
-        :src="getImageUrl(product.image, product.id)" 
+        :src="primarySrc" 
         :alt="productName" 
         ref="primaryImg"
         class="product-image primary-img" 
@@ -104,6 +104,7 @@ import { useLocalized } from '../../../composables/useLocalized';
 import { formatPrice } from '../../../utils/price';
 import bagIcon from '../../../assets/card-bag.svg';
 import WishlistHeart from '../../../components/WishlistHeart.vue';
+import { markImageSeen, wasImageSeen } from '../../../utils/seenImages';
 
 const props = defineProps({
   product: {
@@ -133,7 +134,10 @@ const imageSettled = ref(false);
 const primaryImg = ref(null);
 onMounted(() => {
   // A cached image can finish before Vue attaches @load.
-  if (primaryImg.value?.complete && primaryImg.value.naturalWidth > 0) imageSettled.value = true;
+  if (primaryImg.value?.complete && primaryImg.value.naturalWidth > 0) {
+    imageSettled.value = true;
+    markImageSeen(primarySrc.value);
+  }
 });
 const productName = computed(() => {
   if (!props.product) return '';
@@ -241,6 +245,7 @@ const handleSecondaryImageError = (event) => {
 
 const handleImageLoad = () => {
   imageSettled.value = true;
+  markImageSeen(primarySrc.value);
   if (typeof performance !== 'undefined' && typeof performance.mark === 'function' && !globalThis.__jabelImagesLoaded) {
     globalThis.__jabelImagesLoaded = true;
     performance.mark('jabel:images-loaded');
@@ -258,6 +263,10 @@ const getImageUrl = (path, id) => {
   const baseUrl = import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api';
   return `${baseUrl.replace('/api', '')}/storage/${rawPath}`;
 };
+
+const primarySrc = computed(() => getImageUrl(props.product?.image, props.product?.id));
+// A picture loaded before (on an earlier visit too) shows at once: only a new picture shimmers while it downloads.
+const imageReady = computed(() => imageSettled.value || wasImageSeen(primarySrc.value));
 
 const secondaryImageUrl = computed(() => {
   if (Array.isArray(props.product?.images) && props.product.images.length > 1) {

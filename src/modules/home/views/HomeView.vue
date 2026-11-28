@@ -295,6 +295,7 @@ import { useLocalized } from '../../../composables/useLocalized';
 import { useOffers } from '../../product/composables/useOffers';
 import { discountBadge } from '../../../domain/offers/siteDiscount';
 import { useSEO } from '../../../composables/useSEO';
+import { useApiUpdates } from '../../../composables/useApiUpdates';
 import { useSliderEdges } from '../../../composables/useSliderEdges';
 import whyIconOriginal from '../../../assets/why-jabel/original-products.svg';
 import whyIconDelivery from '../../../assets/why-jabel/fast-delivery.svg';
@@ -607,6 +608,7 @@ const addToCart = (product) => {
 // on a periodic refresh, which updates the page silently (no skeletons) and
 // keeps what is on screen if the request fails.
 const HOME_LOAD = { cache: true };
+const HOME_STORE_ENDPOINTS = ['/v1/website/products', '/v1/website/categories', '/v1/website/offers', '/v1/website/discounts'];
 const HOME_REFRESH = { cache: true, refresh: true };
 
 // Re-rendering cards and the hero every few seconds is wasted work when
@@ -718,6 +720,10 @@ const refreshHomeData = async () => {
 const handleHomeVisibility = () => {
   if (document.visibilityState === 'visible') refreshHomeData();
 };
+
+// The page renders from the cached data at once; when the background refresh brings something new, the
+// lists update quietly (the cache is fresh by then, so this asks the API nothing).
+useApiUpdates(['/v1/website/settings', '/v1/website/sliders', '/v1/website/site-images', ...HOME_STORE_ENDPOINTS], () => loadHomeData());
 
 onMounted(() => {
   loadHomeData();

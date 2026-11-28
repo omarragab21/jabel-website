@@ -190,7 +190,11 @@
       <div v-if="newsItems.length" ref="newsBarEl" class="news-bar" :class="{ 'news-bar-hidden': isScrolled, 'news-bar-marquee': newsMarquee }" :style="{ '--news-duration': `${newsDuration}s` }" data-testid="news-bar">
         <div class="news-bar-track">
           <ul v-for="n in 2" :key="n" class="news-bar-list" :aria-hidden="n === 2 ? 'true' : null">
-            <li v-for="(item, i) in newsItems" :key="i">{{ item }}</li>
+            <li v-for="(item, i) in newsItems" :key="i">
+              <!-- A news line with a link opens it in a new tab; one without a link is plain text (not clickable). -->
+              <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer" class="news-bar-link" :tabindex="n === 2 ? -1 : null" data-testid="news-bar-link">{{ item.text }}</a>
+              <span v-else class="news-bar-text" data-testid="news-bar-text">{{ item.text }}</span>
+            </li>
           </ul>
         </div>
       </div>
@@ -211,9 +215,10 @@
 
     <WebsiteSearchModal v-model="showSearchModal" />
 
-    <!-- Floating Action Buttons -->
-    <a v-if="formatSocialUrl(socials.whatsapp, 'whatsapp')" :href="formatSocialUrl(socials.whatsapp, 'whatsapp')" target="_blank" rel="noopener noreferrer" class="whatsapp-float">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+    <!-- Floating Action Buttons: «جبل - مساعد ذكي» on the right, WhatsApp on the left (in both languages) -->
+    <JabalAssistant :whatsapp-url="formatSocialUrl(socials.whatsapp, 'whatsapp') || ''" />
+    <a v-if="formatSocialUrl(socials.whatsapp, 'whatsapp')" :href="formatSocialUrl(socials.whatsapp, 'whatsapp')" target="_blank" rel="noopener noreferrer" class="whatsapp-float" aria-label="WhatsApp" data-testid="whatsapp-float">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
       </svg>
     </a>
@@ -336,12 +341,14 @@ import AddToCartModal from './AddToCartModal.vue';
 import DeliveryAddressDropdown from './DeliveryAddressDropdown.vue';
 import AuthModal from './AuthModal.vue';
 import CookieConsent from './CookieConsent.vue';
+import JabalAssistant from './assistant/JabalAssistant.vue';
 import PushPrompt from './PushPrompt.vue';
 import CouponDialog from './CouponDialog.vue';
 import AppDialog from './AppDialog.vue';
 import WebsiteSearchModal from './WebsiteSearchModal.vue';
 import HeaderSearch from './HeaderSearch.vue';
 import { isOfferActive } from '../modules/product/composables/useOffers';
+import { useApiUpdates } from '../composables/useApiUpdates';
 import footerFacebookIcon from '../assets/footer-facebook.svg';
 import footerYoutubeIcon from '../assets/footer-youtube.svg';
 import { settingsService } from '../services/settingsService';
@@ -350,7 +357,7 @@ import { firstSetting, settingsToObject } from '../utils/siteSettings';
 import userIcon from '../assets/icons/user.svg';
 import heartAddIcon from '../assets/icons/header/heart-add.svg';
 import cartIcon from '../assets/icons/header/shopping-cart.svg';
-import { NEWS_BAR_KEY, newsBarTexts } from '../domain/site/newsBar.js';
+import { NEWS_BAR_KEY, newsBarItems } from '../domain/site/newsBar.js';
 import { currencyLabel } from '../utils/currency';
 import { freeShippingThreshold, showFreeShippingBanner } from '../domain/cart/summaryRows.js';
 import { setSiteLang, setSiteSettings, siteDescriptionText, siteHoursLines, siteNameText } from '../store/siteIdentity.js';
@@ -530,7 +537,8 @@ const applySiteSettings = (rawSettings) => {
   socials.youtube = getSocialVal('youtube');
   socials.snapchat = getSocialVal('snapchat');
   socials.tiktok = getSocialVal('tiktok');
-  socials.whatsapp = getSocialVal('whatsapp');
+  // The dashboard saves «whatsapp»; older data (and the backend's own field) keep it as «whatsapp_url».
+  socials.whatsapp = getSocialVal('whatsapp') || getVal('whatsapp_url');
 
   const logo = getVal('logo');
   const footerLogoSetting = getVal('footer_logo');
@@ -550,7 +558,9 @@ const applySiteSettings = (rawSettings) => {
 // News bar under the navbar: the items saved in Settings > News bar, in the language being shown.
 const newsBarSetting = ref(null);
 // The news bar is shown on the home page only.
-const newsItems = computed(() => (route.path === '/' ? newsBarTexts(newsBarSetting.value, currentLang.value) : []));
+// API lines (Dashboard > News bar) win; the old settings list shows until there are any.
+const newsLines = ref([]);
+const newsItems = computed(() => (route.path === '/' ? newsBarItems(newsLines.value, newsBarSetting.value, currentLang.value) : []));
 
 // The bar stands still while every item fits; as soon as they do not (many or long items, a narrow screen)
 // it scrolls without a break, at the same speed whatever the length.
@@ -672,10 +682,12 @@ if (cachedLayoutSettings) {
 }
 
 const fetchData = async () => {
-  const [settingsResult, offersResult] = await Promise.allSettled([
+  const [settingsResult, offersResult, newsResult] = await Promise.allSettled([
     settingsService.getSettings(),
     productService.getOffers({ is_active: 1 }),
+    settingsService.getNewsLines(),
   ]);
+  if (newsResult.status === 'fulfilled') newsLines.value = newsResult.value;
 
   try {
     const settingsRes = settingsResult.status === 'fulfilled' ? settingsResult.value : null;
@@ -722,7 +734,7 @@ const fetchData = async () => {
       socials.youtube = getSocialVal('youtube');
       socials.snapchat = getSocialVal('snapchat');
       socials.tiktok = getSocialVal('tiktok');
-      socials.whatsapp = getSocialVal('whatsapp');
+      socials.whatsapp = getSocialVal('whatsapp') || getVal('whatsapp_url');
 
       const faviconVal = getVal('favicon');
       const logoVal = getVal('logo');
@@ -779,8 +791,9 @@ const fetchData = async () => {
       socials.youtube = pick('youtube');
       socials.snapchat = pick('snapchat');
       socials.tiktok = pick('tiktok');
-      // Only the WhatsApp link set in the dashboard: clearing it hides the icon (no fallback to the support phone).
-      socials.whatsapp = pick('whatsapp');
+      // Only the WhatsApp link set in the dashboard (whatsapp, or its older key whatsapp_url): clearing it hides the
+      // icon (no fallback to the support phone).
+      socials.whatsapp = pick('whatsapp', 'whatsapp_url');
     }
 
     // Get the latest active offer from the supported Site API.
@@ -813,6 +826,10 @@ const toggleLanguage = () => {
   document.documentElement.dir = newLang === 'ar' ? 'rtl' : 'ltr';
   location.reload();
 };
+
+// Logo, colours, news bar, offers and menu categories come from the cache at once and update quietly
+// when the background refresh brings something new.
+useApiUpdates(['/v1/website/settings', '/v1/website/new-paper-lines', '/v1/website/offers', '/v1/website/categories'], () => Promise.allSettled([fetchData(), fetchCategories()]));
 
 onMounted(() => {
   fetchData();
@@ -1145,6 +1162,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
 }
+.news-bar-link { color: inherit; text-decoration: none; }
+.news-bar-link:hover { text-decoration: underline; }
 .news-bar-list li::before {
   content: '';
   width: 5px;
@@ -1924,15 +1943,17 @@ html[dir="rtl"] .header-nav-icons .wishlist-link { order: 3; }
 .mobile-menu-separator{
   padding-top: 10px;
 }
-/* WhatsApp */
+/* WhatsApp: bottom LEFT in both languages (the smart assistant sits bottom right) */
 .whatsapp-float {
   position: fixed;
   bottom: 25px;
-  right: 25px;
+  left: 25px;
+  right: auto;
   background: #25d366;
   color: #fff;
-  width: 55px;
-  height: 55px;
+  /* Same size as the assistant button opposite it (bottom right). */
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -1944,26 +1965,14 @@ html[dir="rtl"] .header-nav-icons .wishlist-link { order: 3; }
 
 @media (max-width: 768px) {
   .whatsapp-float {
-    width: 48px;
-    height: 48px;
+    width: 50px;
+    height: 50px;
     bottom: 20px;
-    right: 15px;
+    left: 15px;
   }
   .whatsapp-float svg {
-    width: 20px;
-    height: 20px;
-  }
-}
-
-html[dir="rtl"] .whatsapp-float {
-  right: auto;
-  left: 25px;
-}
-
-@media (max-width: 768px) {
-  html[dir="rtl"] .whatsapp-float {
-    right: auto;
-    left: 15px;
+    width: 24px;
+    height: 24px;
   }
 }
 

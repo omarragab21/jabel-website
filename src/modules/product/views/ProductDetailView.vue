@@ -116,6 +116,11 @@
         :display-reviews="displayReviews"
         :format-date="formatDate"
         :handle-add-review-click="handleAddReviewClick"
+        :variant-images="variantImages"
+        :selected-variant-id="product?.variant_id ?? null"
+        :product-name="localized(product, 'name')"
+        :handle-image-error="handleImageError"
+        @select-variant="onSelectVariant"
         @update:active-tab="activeTab = $event"
       />
 
@@ -188,7 +193,13 @@ import ProductCard from '../components/ProductCard.vue';
 import ProductLightbox from '../components/ProductLightbox.vue';
 import ProductShareModal from '../components/ProductShareModal.vue';
 import ProductReviewModal from '../components/ProductReviewModal.vue';
-const { t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick } = useProductDetail();
+const { t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantImages, selectVariantById, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick } = useProductDetail();
+
+// «Select» in the product images popup: choose that variant and bring the customer back up to the price and cart button.
+const onSelectVariant = (variantId) => {
+  selectVariantById(variantId);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 </script>
 
 <style src="../styles/product-detail-layout.css"></style>

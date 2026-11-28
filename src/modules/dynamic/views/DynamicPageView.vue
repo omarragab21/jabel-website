@@ -22,7 +22,6 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import api from '../../../config/axios';
 import NotFoundView from '../../../views/NotFoundView.vue';
 import { settingsService } from '../../../services/settingsService';
 import { useLocalized } from '../../../composables/useLocalized';
@@ -48,7 +47,6 @@ const fetchPage = async () => {
   loading.value = true;
   page.value = null;
   try {
-    const id = route.params.id;
     const slug = route.params.slug;
 
     // About page: served from settings keys (about_title_ar/en, about_content_ar/en)
@@ -66,23 +64,9 @@ const fetchPage = async () => {
       return;
     }
 
-    let res;
-    if (id) {
-      // Try topics first (primary content system), fall back to legacy pages
-      try {
-        res = { data: await settingsService.getTopicBySlug(id) };
-      } catch {
-        res = await api.get(`/frontend/pages/${id}`);
-      }
-    } else {
-      // Slug-based: try topics first, then pages
-      try {
-        res = { data: await settingsService.getTopicBySlug(slug) };
-      } catch {
-        res = await api.get(`/frontend/pages/${slug}`);
-      }
-    }
-    page.value = res.data.data || res.data;
+    // Other dynamic pages (topics / pages) are not in the Tijara API (Postman collection): there is nothing to load,
+    // so any other slug shows the not-found state without a request.
+    page.value = null;
   } catch (err) {
     const isExpectedNotFound = err?.response?.status === 404 || err?.message === 'Page not found';
     if (!isExpectedNotFound) console.error('Failed to fetch page', err);

@@ -58,14 +58,6 @@ export const authService = {
   },
 
   /**
-   * Fetch wallet balance & transactions
-   */
-  async getWallet() {
-    const response = await api.get('/frontend/wallet');
-    return response.data?.data || response.data;
-  },
-
-  /**
    * Customer addresses
    */
   async getAddresses() {

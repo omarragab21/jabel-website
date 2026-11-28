@@ -163,7 +163,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.push-card { position: fixed; bottom: 1.25rem; inset-inline-start: 1.25rem; z-index: 1200; display: flex; align-items: center; gap: 0.8rem; max-width: min(460px, calc(100vw - 2.5rem)); background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.14); padding: 0.9rem 1rem; }
+/* Sits above the floating buttons (WhatsApp bottom left, the assistant bottom right). */
+.push-card { position: fixed; bottom: 92px; inset-inline-start: 1.25rem; z-index: 1200; display: flex; align-items: center; gap: 0.8rem; max-width: min(460px, calc(100vw - 2.5rem)); background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.14); padding: 0.9rem 1rem; }
 .push-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--color-brand-secondary, #111827); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .push-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; font-size: 0.82rem; color: #4b5563; }
 .push-text strong { color: #111827; font-size: 0.9rem; }
@@ -177,7 +178,7 @@ onUnmounted(() => {
 .push-toast span { color: #4b5563; }
 .push-toast.clickable { cursor: pointer; }
 @media (max-width: 520px) {
-  .push-card { inset-inline: 0.75rem; bottom: 0.75rem; max-width: none; flex-wrap: wrap; }
+  .push-card { inset-inline: 0.75rem; bottom: 80px; max-width: none; flex-wrap: wrap; }
   .push-actions { flex-direction: row; width: 100%; }
   .push-actions button { flex: 1; }
 }

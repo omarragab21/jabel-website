@@ -1,11 +1,12 @@
 // Cache policy for public storefront data (settings, logo, colours, sliders,
 // categories, offers, products, cities, pages).
 //
-// Every public response is kept (in memory and in localStorage) for
-// PUBLIC_CACHE_TTL_MS. Inside that window a page renders straight from the
-// cache, with no request and no loading state. Once it is older the page asks
-// the API again and shows skeletons until the answer arrives: an expired copy
-// is never shown, except when the API cannot be reached at all.
+// Every public response is kept (in memory and in localStorage, up to a week).
+// Inside PUBLIC_CACHE_TTL_MS a page renders straight from the cache with no
+// request. Once it is older the page still renders the cached copy at once (no
+// loading state) and a fresh copy is fetched in the background; when it
+// differs, the page updates itself (API_UPDATED_EVENT). Skeletons only show on
+// the very first visit, before anything was ever cached.
 //
 // Customer data (cart checks, orders, profile, wallet) is never cached.
 const DEFAULT_CACHE_SECONDS = 60;

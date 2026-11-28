@@ -164,20 +164,32 @@ const recordCacheMetric = (endpoint, params, cache) => {
 
 // ─── Persistent (cross-reload) cache ──────────────────────────────────────────
 // Public data is also kept in localStorage so a reload, a new tab or a return
-// visit inside the cache window renders instantly. Only an allow-list of
-// public endpoints is ever cached: customer data (orders, returns, wallet,
-// profile) never is.
-const PERSIST_PREFIX = 'jb:api:v3:';
+// visit renders instantly from the last answer (no skeleton), while a fresh
+// copy is fetched in the background. Only an allow-list of public endpoints is
+// ever cached: customer data (profile, orders, addresses, wishlist, returns,
+// reviews, wallet) never is.
+const PERSIST_PREFIX = 'jb:api:v4:';
 // Entries written by earlier versions of the site (they may hold old content).
-const LEGACY_PERSIST_PREFIXES = ['mg:api:v1:', 'mg:api:v2:'];
+const LEGACY_PERSIST_PREFIXES = ['mg:api:v1:', 'mg:api:v2:', 'jb:api:v3:'];
 const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;   // never serve data older than a week
 const PERSIST_MAX_ENTRY_CHARS = 700 * 1000;         // skip pathological payloads
 const PERSIST_MAX_TOTAL_CHARS = 3 * 1000 * 1000;    // ~3M chars of the ~5M quota
+// The storefront API lives under /v1/website/ (the old /v1/site/ prefix matched nothing, so nothing was kept).
 const PERSISTABLE_ENDPOINTS = [
-  /^\/v1\/site\/(settings|sliders|site-images|categories|offers|discounts)(\/|$)/,
-  /^\/v1\/site\/products(\/|$)/,
-  /^\/frontend\/(countries|cities|city-shipping-rates|topics)(\/|$)/,
+  /^\/v1\/website\/(settings|sliders|site-images|categories|offers|discounts|new-paper-lines|branches|cities|areas)(\/|$)/,
+  /^\/v1\/website\/products(\/|$)(?!.*\/reviews(\/|$))/,
 ];
+
+// Fired on window when a background refresh brings data that differs from what was shown,
+// so the page can update itself quietly: { detail: { endpoint, params } }.
+export const API_UPDATED_EVENT = 'jb:api-updated';
+const notifyUpdated = (endpoint, params) => {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(API_UPDATED_EVENT, { detail: { endpoint, params } }));
+    }
+  } catch { /* an update notice must never break a request */ }
+};
 
 const getStorage = () => {
   try {
@@ -298,7 +310,9 @@ const lookupCache = (key) => {
   if (inMemory) return inMemory;
   const persisted = readPersisted(key);
   if (!persisted) return null;
-  const entry = { value: persisted.value, expiresAt: persisted.expiresAt, savedAt: persisted.savedAt };
+  // A copy saved by an earlier page load is shown at once but always checked once in the background
+  // (expiresAt 0), so a change made in the dashboard shows up on the very next reload.
+  const entry = { value: persisted.value, expiresAt: 0, savedAt: persisted.savedAt };
   responseCache.set(key, entry);
   return entry;
 };
@@ -340,13 +354,15 @@ const startCachedRequest = (key, endpoint, params, options, cache = 'miss') => {
 /**
  * GET a public endpoint.
  *
- * Public endpoints (PERSISTABLE_ENDPOINTS) are cached by default for
- * PUBLIC_CACHE_TTL_MS: a fresh copy is served with no request; an expired copy
- * is NOT shown, a new one is fetched instead (the page shows its skeleton), and
- * the expired copy is only used if that request fails. `refresh: true` skips
- * the cached copy (the home page's periodic refresh), `cache: false` skips the
- * cache entirely, and `staleWhileRevalidate: true` opts back into serving an
- * expired copy while a new one loads.
+ * Public endpoints (PERSISTABLE_ENDPOINTS) are cached (memory + localStorage):
+ * - a copy younger than PUBLIC_CACHE_TTL_MS is served with no request;
+ * - an older copy is still served at once (no skeleton) and a fresh one is
+ *   fetched in the background; when it differs, API_UPDATED_EVENT is fired so
+ *   the page can update itself. Only the very first visit waits for the API.
+ * `refresh: true` skips the cached copy (it is only used if that request
+ * fails), `cache: false` skips the cache entirely, and
+ * `staleWhileRevalidate: false` waits for a fresh copy instead of showing the
+ * older one.
  *
  * Other endpoints always go to the API; identical requests running at the same
  * time share one response.
@@ -372,16 +388,17 @@ export const getCached = (endpoint, params = {}, options = {}) => {
   // Public catalog data can be rendered from the last successful response
   // while a refresh runs in the background. This removes a blank/loading
   // state after the TTL expires without serving stale data forever.
-  if (cached && !options.refresh && options.staleWhileRevalidate === true) {
-    if (!inflightRequests.has(key)) {
-      startCachedRequest(key, endpoint, params, options, 'revalidate').catch(() => {
-        // The previous successful value remains available until the next
-        // request; background refresh failures must not create unhandled
-        // promise rejections or interrupt rendering.
-      });
-    } else {
-      joinInflight(key, endpoint, params, options).catch(() => {});
-    }
+  if (cached && !options.refresh && options.staleWhileRevalidate !== false) {
+    const shown = stableSerialize(cached.value);
+    const background = inflightRequests.has(key)
+      ? joinInflight(key, endpoint, params, options)
+      : startCachedRequest(key, endpoint, params, options, 'revalidate');
+    background.then((value) => {
+      if (stableSerialize(value) !== shown) notifyUpdated(endpoint, params);
+    }).catch(() => {
+      // The previous successful value stays on screen; a failed background
+      // refresh must not create unhandled rejections or interrupt rendering.
+    });
     recordCacheMetric(endpoint, params, 'stale');
     return Promise.resolve(cached.value);
   }
@@ -401,14 +418,12 @@ export const getCached = (endpoint, params = {}, options = {}) => {
 export const getStaleCached = (endpoint, params = {}) => lookupCache(cacheKeyFor(endpoint, params))?.value;
 
 /**
- * The cached response for a public endpoint if it is still fresh, else undefined.
+ * The last cached response for a public endpoint (fresh or older), else undefined.
  * Synchronous, so a component can render cached data on its very first paint
- * (no default content, no skeleton) before any request is made.
+ * (no default content, no skeleton) before any request is made; getCached then
+ * refreshes it in the background.
  */
-export const peekFresh = (endpoint, params = {}) => {
-  const entry = lookupCache(cacheKeyFor(endpoint, params));
-  return entry && entry.expiresAt > Date.now() ? entry.value : undefined;
-};
+export const peekFresh = (endpoint, params = {}) => lookupCache(cacheKeyFor(endpoint, params))?.value;
 
 export const invalidateCache = (endpoint, params) => {
   const matches = params

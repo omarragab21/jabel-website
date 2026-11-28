@@ -500,14 +500,21 @@
   }
 }
 
-/* Category page banner: the category's own colour (set in the dashboard), text colour chosen for contrast. */
-.mockup-title-row.has-category-color {
-  background: var(--category-color);
-  color: var(--category-on-color);
-  padding: 1.1rem 1.4rem;
-  border-radius: 14px;
+/* Category page: on a category with a colour (set in the dashboard), only the page background changes to
+   that colour; the layout stays as it is. Text sitting straight on the background switches to the colour with
+   the better contrast (--category-on-color); cards, filters and bars keep their own backgrounds. */
+.products-page.has-category-color {
+  background-color: var(--category-color);
 }
-.mockup-title-row.has-category-color .mockup-page-title,
-.mockup-title-row.has-category-color .mockup-count-badge {
+.products-page.has-category-color .crumb-link,
+.products-page.has-category-color .crumb-current,
+.products-page.has-category-color .mockup-page-title,
+.products-page.has-category-color .mockup-count-badge,
+.products-page.has-category-color .pagination-info-text,
+.products-page.has-category-color .filter-chips-clear {
   color: var(--category-on-color);
 }
+.products-page.has-category-color .crumb-link { opacity: 0.85; }
+.products-page.has-category-color .crumb-link:hover { opacity: 1; text-decoration: underline; }
+.products-page.has-category-color .crumb-arrow-svg path { fill: currentColor; }
+.products-page.has-category-color .crumb-separator { color: var(--category-on-color); }

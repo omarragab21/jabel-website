@@ -289,16 +289,25 @@ export const productService = {
     return normalizeSiteDiscount({ ...(first?.discount || {}), products: unique });
   },
 
+  // Approved reviews: GET /v1/website/products/{id}/reviews (every page). If that list cannot be read, the
+  // reviews embedded in the product details are used instead.
   async getProductReviews(productId, options = {}) {
-    const body = await getCached(`/v1/website/products/${encodeURIComponent(productId)}`, {}, {
+    const requestOptions = {
       cache: options.cache,
       refresh: options.refresh,
       signal: options.signal,
       retries: options.retries ?? 2,
       timeout: options.timeout ?? 6000,
-    });
-    const product = parseDataResponse(body);
-    return Array.isArray(product?.reviews) ? product.reviews.map(normalizeSiteReview) : [];
+    };
+    const safeId = encodeURIComponent(productId);
+    try {
+      const body = await getAllPagesCached(`/v1/website/products/${safeId}/reviews`, {}, requestOptions);
+      return parseCollectionResponse(body).items.map(normalizeSiteReview);
+    } catch (error) {
+      if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED') throw error;
+      const product = parseDataResponse(await getCached(`/v1/website/products/${safeId}`, {}, requestOptions));
+      return Array.isArray(product?.reviews) ? product.reviews.map(normalizeSiteReview) : [];
+    }
   },
 
   async submitReview(productId, reviewData = {}) {

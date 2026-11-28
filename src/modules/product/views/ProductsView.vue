@@ -1,5 +1,6 @@
 <template>
-  <div class="products-page" :dir="currentLang === 'ar' ? 'rtl' : 'ltr'">
+  <!-- On a category with a colour (set in the dashboard), the page background behind everything takes that colour. -->
+  <div class="products-page" :class="{ 'has-category-color': hasCategoryColor }" :style="categoryStyle" :dir="currentLang === 'ar' ? 'rtl' : 'ltr'" data-testid="products-page">
     <!-- 1. Top Section: Breadcrumbs & Title (Container) -->
     <div class="container">
       <!-- Breadcrumbs -->
@@ -14,7 +15,7 @@
       </nav>
 
       <!-- Page Title Row -->
-      <div class="mockup-title-row" :class="{ 'has-category-color': hasCategoryColor }" :style="categoryStyle" data-testid="category-banner">
+      <div class="mockup-title-row" data-testid="category-banner">
         <h1 class="mockup-page-title">{{ currentCategoryTitle || (currentLang === 'ar' ? 'جميع منتجات' : 'All Products') }}</h1>
         <span v-if="loading && !products.length" class="sk-shimmer sk-line" style="width: 90px" role="status" aria-busy="true"></span>
         <span v-else class="mockup-count-badge">({{ totalProductsCount }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
@@ -132,7 +133,7 @@
 
 <script setup>
 import { ref, onMounted, computed, watch, onUnmounted } from 'vue';
-import { categoryBannerStyle } from '../../../utils/categoryColor';
+import { categoryHeroStyle } from '../../../utils/categoryColor';
 import { useRoute, useRouter } from 'vue-router';
 import { isCancelledRequest } from '../../../config/axios';
 import ProductFiltersSidebar from '../components/ProductFiltersSidebar.vue';
@@ -141,6 +142,7 @@ import { addProductToCart as addToCartWithOptions } from '../../../store/optionP
 import { useOffers } from '../composables/useOffers';
 import { useLocalized } from '../../../composables/useLocalized';
 import { useSEO } from '../../../composables/useSEO';
+import { useApiUpdates } from '../../../composables/useApiUpdates';
 import { trackSearch } from '../../../utils/metaPixel';
 import { productService } from '../services/productService';
 
@@ -187,9 +189,9 @@ const totalProductsCount = computed(() => {
   return totalCount.value || 0;
 });
 
-// The colour picked for the category in the dashboard colours the banner (a sub-category falls back to its main category).
-const currentCategory = computed(() => (selectedCategory.value ? categories.value.find((c) => c.id === selectedCategory.value) || null : null));
-const categoryStyle = computed(() => (currentCategory.value ? categoryBannerStyle(currentCategory.value, categories.value) : {}));
+// The colour picked for the category in the dashboard becomes the page background
+// (a sub-category without its own colour takes its main category's).
+const categoryStyle = computed(() => categoryHeroStyle(selectedCategory.value, categories.value));
 const hasCategoryColor = computed(() => Boolean(categoryStyle.value['--category-color']));
 
 const currentCategoryTitle = computed(() => {
@@ -255,8 +257,8 @@ const changePage = (page) => {
   fetchProducts();
 };
 
-const fetchCategories = async () => {
-  categoriesLoading.value = true;
+const fetchCategories = async ({ quiet = false } = {}) => {
+  if (!quiet) categoriesLoading.value = true;
   try {
     const list = await productService.getCategoriesWithProductCounts({ is_active: 1 });
     categories.value = Array.isArray(list) ? list : [];
@@ -277,12 +279,13 @@ const fetchCategories = async () => {
 let requestController = null;
 let requestSequence = 0;
 
-const fetchProducts = async () => {
+// quiet: a background update of data already on screen (no loading state, cards stay in place).
+const fetchProducts = async ({ quiet = false } = {}) => {
   requestController?.abort();
   const controller = new AbortController();
   requestController = controller;
   const sequence = ++requestSequence;
-  loading.value = true;
+  if (!quiet) loading.value = true;
   dataNotice.value = '';
 
   try {
@@ -344,8 +347,14 @@ watch(() => [route.query.category_id, route.query.subcategory_id, route.query.se
   sortBy.value = route.query.sort_by || 'relevant';
   clearTimeout(routeSearchTimeout);
   const hasSearchQuery = Boolean(route.query.search || route.query.q || route.query.keyword);
-  routeSearchTimeout = setTimeout(fetchProducts, hasSearchQuery ? 300 : 0);
+  routeSearchTimeout = setTimeout(() => fetchProducts(), hasSearchQuery ? 300 : 0);
 }, { immediate: true });
+
+// Rendered from the cached catalogue at once; a newer copy from the background refresh updates it quietly.
+useApiUpdates(['/v1/website/products', '/v1/website/categories', '/v1/website/offers', '/v1/website/discounts'], () => Promise.allSettled([
+  fetchProducts({ quiet: true }),
+  fetchCategories({ quiet: true }),
+]));
 
 onMounted(async () => {
   if (queryCategoryId()) {
