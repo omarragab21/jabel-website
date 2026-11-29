@@ -11,60 +11,16 @@
       <div class="invoice-header">
         <div class="header-info">
           <div class="invoice-badge-tax">{{ t('invoice.tax_badge') }}</div>
-          <h2 class="invoice-title">{{ t('invoice.company_name') }}</h2>
+          <h2 class="invoice-title">{{ companyName }}</h2>
           <div class="tax-info-grid">
-            <p class="tax-detail-item"><strong>{{ t('invoice.vat_id') }}:</strong> <span class="tax-mono">301204567800003</span></p>
-            <p class="tax-detail-item"><strong>{{ t('invoice.cr') }}:</strong> <span class="tax-mono">1010654321</span></p>
-            <p class="tax-detail-item"><strong>{{ t('invoice.address') }}:</strong> {{ t('invoice.company_address') }}</p>
+            <p v-if="companyAddress" class="tax-detail-item"><strong>{{ t('invoice.address') }}:</strong> {{ companyAddress }}</p>
+            <p v-if="companyPhone" class="tax-detail-item"><strong>{{ t('invoice.mobile') }}:</strong> <span class="tax-mono" dir="ltr">{{ companyPhone }}</span></p>
+            <p v-if="companyEmail" class="tax-detail-item"><strong>{{ t('invoice.email') }}:</strong> <span class="tax-mono">{{ companyEmail }}</span></p>
           </div>
         </div>
 
         <div class="logo-and-qr">
-          <div class="brand-logo-area">
-            <h3 class="logo-text">JABEL</h3>
-            <span class="logo-sub">ITALIAN LUXURY</span>
-          </div>
-          <!-- ZATCA QR Code Representation -->
-          <div class="zatca-qr-box">
-            <svg width="80" height="80" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="100" height="100" fill="#ffffff" />
-              <!-- Outer corner squares -->
-              <rect x="5" y="5" width="28" height="28" fill="#000000" />
-              <rect x="9" y="9" width="20" height="20" fill="#ffffff" />
-              <rect x="13" y="13" width="12" height="12" fill="#000000" />
-              <rect x="67" y="5" width="28" height="28" fill="#000000" />
-              <rect x="71" y="9" width="20" height="20" fill="#ffffff" />
-              <rect x="75" y="13" width="12" height="12" fill="#000000" />
-              <rect x="5" y="67" width="28" height="28" fill="#000000" />
-              <rect x="9" y="71" width="20" height="20" fill="#ffffff" />
-              <rect x="13" y="75" width="12" height="12" fill="#000000" />
-              <!-- Data patterns -->
-              <rect x="40" y="8" width="6" height="6" fill="#000000" />
-              <rect x="52" y="8" width="6" height="6" fill="#000000" />
-              <rect x="40" y="20" width="6" height="12" fill="#000000" />
-              <rect x="52" y="22" width="6" height="6" fill="#000000" />
-              <rect x="8" y="40" width="12" height="6" fill="#000000" />
-              <rect x="25" y="40" width="6" height="6" fill="#000000" />
-              <rect x="40" y="40" width="8" height="8" fill="#000000" />
-              <rect x="54" y="40" width="8" height="8" fill="#000000" />
-              <rect x="68" y="40" width="12" height="6" fill="#000000" />
-              <rect x="86" y="40" width="6" height="6" fill="#000000" />
-              <rect x="8" y="52" width="6" height="6" fill="#000000" />
-              <rect x="20" y="52" width="6" height="12" fill="#000000" />
-              <rect x="40" y="54" width="8" height="8" fill="#000000" />
-              <rect x="56" y="54" width="12" height="6" fill="#000000" />
-              <rect x="74" y="52" width="6" height="12" fill="#000000" />
-              <rect x="86" y="52" width="6" height="6" fill="#000000" />
-              <rect x="40" y="68" width="6" height="14" fill="#000000" />
-              <rect x="52" y="74" width="14" height="6" fill="#000000" />
-              <rect x="72" y="68" width="6" height="8" fill="#000000" />
-              <rect x="84" y="68" width="8" height="8" fill="#000000" />
-              <rect x="40" y="86" width="14" height="6" fill="#000000" />
-              <rect x="60" y="86" width="6" height="6" fill="#000000" />
-              <rect x="74" y="82" width="16" height="10" fill="#000000" />
-            </svg>
-            <span class="zatca-label">{{ t('invoice.zatca_approved') }}</span>
-          </div>
+          <img class="brand-logo-img" src="/brand/jabel-logo.png" :alt="companyName" />
         </div>
       </div>
 
@@ -76,11 +32,11 @@
         </div>
         <div class="meta-item">
           <span class="meta-label">{{ t('invoice.issue_date') }}:</span>
-          <span class="meta-val">{{ order.date || new Date().toLocaleDateString(locale === 'ar' ? 'ar-SA' : 'en-US') }}</span>
+          <span class="meta-val">{{ order.date || new Date().toLocaleDateString(locale === 'ar' ? 'ar-JO' : 'en-GB') }}</span>
         </div>
         <div class="meta-item">
           <span class="meta-label">{{ t('invoice.payment_method') }}:</span>
-          <span class="meta-val">{{ order.payment_method ? formatPaymentMethod(order.payment_method) : t('invoice.default_payment') }}</span>
+          <span class="meta-val">{{ formatPaymentMethod(order.payment_method) }}</span>
         </div>
         <div class="meta-item">
           <span class="meta-label">{{ t('invoice.order_status') }}:</span>
@@ -92,10 +48,10 @@
       <div class="invoice-customer">
         <h4 class="section-title">{{ t('invoice.customer_recipient') }}</h4>
         <div class="customer-info-grid">
-          <p class="customer-info"><strong>{{ t('invoice.name') }}:</strong> {{ order.customerName || order.customer?.name || t('invoice.default_customer') }}</p>
-          <p class="customer-info"><strong>{{ t('invoice.mobile') }}:</strong> {{ order.customerPhone || order.customer?.phone || '-' }}</p>
-          <p class="customer-info"><strong>{{ t('invoice.email') }}:</strong> {{ order.customerEmail || order.customer?.email || '-' }}</p>
-          <p class="customer-info"><strong>{{ t('invoice.delivery_address') }}:</strong> {{ order.customerAddress || order.shipping_address || t('invoice.default_country') }}</p>
+          <p class="customer-info"><strong>{{ t('invoice.name') }}:</strong> {{ customer.name }}</p>
+          <p class="customer-info"><strong>{{ t('invoice.mobile') }}:</strong> {{ customer.phone }}</p>
+          <p class="customer-info"><strong>{{ t('invoice.email') }}:</strong> {{ customer.email }}</p>
+          <p class="customer-info"><strong>{{ t('invoice.delivery_address') }}:</strong> {{ deliveryAddress }}</p>
         </div>
       </div>
 
@@ -104,7 +60,7 @@
         <thead>
           <tr>
             <th>#</th>
-            <th>{{ t('invoice.product_warranty') }}</th>
+            <th>{{ t('invoice.product') }}</th>
             <th>{{ t('invoice.quantity') }}</th>
             <th>{{ t('invoice.unit_price') }}</th>
             <th>{{ vatLabel('vat_col') }}</th>
@@ -118,7 +74,6 @@
             <td>
               <div class="prod-title-inv">{{ localized(item.product || item, 'name') }}</div>
               <span v-for="(line, lineIndex) in itemChoiceLines(item)" :key="lineIndex" class="prod-options-inv">{{ line }}</span>
-              <span class="prod-warranty-inv">{{ t('invoice.warranty_two_years') }}</span>
             </td>
             <td class="text-center font-bold">{{ item.quantity }}</td>
             <td class="text-center"><PriceText :value="item.price || item.unit_price" :currency="currency" /></td>
@@ -155,7 +110,6 @@
       <!-- Footer -->
       <div class="invoice-footer">
         <p class="footer-thank">{{ t('invoice.footer_thanks') }}</p>
-        <p class="footer-legal">{{ t('invoice.footer_legal') }}</p>
       </div>
 
     </div>
@@ -169,7 +123,7 @@
     <div class="invoice-actions" v-if="order && !loading">
       <button class="print-btn" @click="printInvoice">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        {{ t('invoice.print_tax_invoice') }}
+        {{ t('invoice.print_invoice') }}
       </button>
 
       <button class="back-btn" @click="goBack">
@@ -186,6 +140,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocalized } from '../../../composables/useLocalized'
 import { useSettings } from '../../../composables/useSettings'
+import { authState } from '../../../store/auth'
+import { pickCompanyAddress, cleanAddress } from '../utils/invoiceParty'
 import { escapeHtml } from '../../../utils/sanitize'
 import { formatPriceHtml } from '../../../utils/price'
 import { invoiceLines, invoiceTaxRate } from '../../../domain/orders/siteOrder'
@@ -201,11 +157,29 @@ export default {
     const router = useRouter()
     const { t, locale } = useI18n()
     const { localized } = useLocalized()
-    const { currency } = useSettings()
+    const { currency, getSetting } = useSettings()
     const invoiceStore = useInvoiceStore()
     const { order, loading, siteLogo, siteName } = storeToRefs(invoiceStore)
 
     const lines = computed(() => invoiceLines(order.value || {}))
+
+    // Seller details come from the dashboard settings only; anything not set there is simply not printed.
+    const companyName = computed(() => String(getSetting(locale.value === 'ar' ? 'site_name_ar' : 'site_name_en') || getSetting('site_name') || siteName.value || 'Jabel'))
+    const companyPhone = computed(() => String(getSetting('support_phone') || getSetting('phone_number') || getSetting('site_contact_phone') || ''))
+    const companyEmail = computed(() => String(getSetting('support_email') || getSetting('email') || ''))
+    const companyAddress = computed(() => pickCompanyAddress(getSetting, locale.value))
+
+    // Buyer details: the order first, then the signed-in customer (the orders API does not echo them back).
+    const customer = computed(() => {
+      const o = order.value || {}
+      const u = authState.user || {}
+      return {
+        name: o.customerName || o.customer?.name || u.name || u.full_name || '-',
+        phone: o.customerPhone || o.customer?.phone || u.phone_number || u.phone || '-',
+        email: o.customerEmail || o.customer?.email || u.email || '-',
+      }
+    })
+    const deliveryAddress = computed(() => cleanAddress(order.value?.customerAddress || order.value?.shipping_address) || '-')
     // The translated labels read "(15%)"; show the rate the order was really charged.
     const vatLabel = (key) => t(`invoice.${key}`).replace('15%', `${invoiceTaxRate(order.value || {})}%`)
 
@@ -249,13 +223,13 @@ export default {
       const textAlign = isRtl ? 'right' : 'left'
       const totalsMargin = isRtl ? 'margin-right: auto;' : 'margin-left: auto;'
       const safeOrderNumber = escapeHtml(order.value.orderNumber || order.value.order_number || order.value.id)
-      const safeInvoiceDate = escapeHtml(order.value.date || new Date().toLocaleDateString(isRtl ? 'ar-SA' : 'en-US'))
+      const safeInvoiceDate = escapeHtml(order.value.date || new Date().toLocaleDateString(isRtl ? 'ar-JO' : 'en-GB'))
       const safePaymentMethod = escapeHtml(formatPaymentMethod(order.value.payment_method))
       const safeOrderStatus = escapeHtml(formatOrderStatus(order.value.status))
-      const safeCustomerName = escapeHtml(order.value.customerName || order.value.customer?.name || t('invoice.default_customer'))
-      const safeCustomerPhone = escapeHtml(order.value.customerPhone || order.value.customer?.phone || '-')
-      const safeCustomerEmail = escapeHtml(order.value.customerEmail || order.value.customer?.email || '-')
-      const safeCustomerAddress = escapeHtml(order.value.customerAddress || order.value.shipping_address || t('invoice.default_country'))
+      const safeCustomerName = escapeHtml(customer.value.name)
+      const safeCustomerPhone = escapeHtml(customer.value.phone)
+      const safeCustomerEmail = escapeHtml(customer.value.email)
+      const safeCustomerAddress = escapeHtml(deliveryAddress.value)
       const safeCurrency = escapeHtml(currency.value ?? currency)
       const subtotalWithoutVat = formatPriceHtml(order.value.subtotal || 0, safeCurrency);
       const vatAmount = formatPriceHtml(order.value.tax || 0, safeCurrency);
@@ -274,7 +248,7 @@ export default {
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { font-family: 'IBM Plex Sans Arabic', Arial, sans-serif; direction: ${dir}; text-align: ${textAlign}; padding: 30px; background: #ffffff; color: #111827; }
             .badge-tax { display: inline-block; padding: 4px 10px; background: var(--color-brand-primary, #000000); color: var(--color-brand-contrast, #ffffff); font-size: 11px; font-weight: 700; border-radius: 4px; margin-bottom: 8px; }
-            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #000000; padding-bottom: 20px; margin-bottom: 24px; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid var(--color-brand-primary, #1d6b00); padding-bottom: 20px; margin-bottom: 24px; }
             .title { font-size: 24px; font-weight: 900; margin-bottom: 4px; }
             .subtitle { font-size: 13px; color: #6b7280; margin-bottom: 12px; }
             .tax-details p { font-size: 13px; color: #374151; margin-bottom: 4px; }
@@ -298,17 +272,15 @@ export default {
           <div class="header">
             <div>
               <span class="badge-tax">${t('invoice.tax_badge')}</span>
-              <h1 class="title">${t('invoice.company_name')}</h1>
+              <h1 class="title">${escapeHtml(companyName.value)}</h1>
               <div class="tax-details">
-                <p><strong>${t('invoice.vat_id')}:</strong> 301204567800003</p>
-                <p><strong>${t('invoice.cr')}:</strong> 1010654321</p>
-                <p><strong>${t('invoice.address')}:</strong> ${t('invoice.company_address')}</p>
+                ${companyAddress.value ? `<p><strong>${t('invoice.address')}:</strong> ${escapeHtml(companyAddress.value)}</p>` : ''}
+                ${companyPhone.value ? `<p><strong>${t('invoice.mobile')}:</strong> <span dir="ltr">${escapeHtml(companyPhone.value)}</span></p>` : ''}
+                ${companyEmail.value ? `<p><strong>${t('invoice.email')}:</strong> ${escapeHtml(companyEmail.value)}</p>` : ''}
               </div>
             </div>
             <div class="logo-area">
-              <div class="logo-title">JABEL</div>
-              <div style="font-size: 11px; color: #6b7280; letter-spacing: 1px;">ITALIAN LUXURY APPLIANCES</div>
-              <div style="margin-top: 10px; font-size: 11px; font-weight: 700; color: #059669;">${t('invoice.zatca_authority_approved')}</div>
+              <img src="${window.location.origin}/brand/jabel-logo.png" alt="${escapeHtml(companyName.value)}" style="height: 64px; max-width: 180px; object-fit: contain;" />
             </div>
           </div>
 
@@ -325,7 +297,7 @@ export default {
               <div><strong>${t('invoice.name')}:</strong> ${safeCustomerName}</div>
               <div><strong>${t('invoice.mobile')}:</strong> ${safeCustomerPhone}</div>
               <div><strong>${t('invoice.email_short')}:</strong> ${safeCustomerEmail}</div>
-              <div><strong>${t('invoice.address')}:</strong> ${safeCustomerAddress}</div>
+              <div><strong>${t('invoice.delivery_address')}:</strong> ${safeCustomerAddress}</div>
             </div>
           </div>
 
@@ -357,6 +329,7 @@ export default {
           <div class="totals">
             <div class="total-row"><span>${t('invoice.subtotal_excl_vat')}:</span><strong>${subtotalWithoutVat}</strong></div>
             <div class="total-row"><span>${vatLabel('vat_15')}:</span><strong>${vatAmount}</strong></div>
+            ${order.value.discount > 0 ? `<div class="total-row"><span>${t('invoice.discount')}:</span><strong>${formatPriceHtml(order.value.discount || 0, safeCurrency)}</strong></div>` : ''}
             ${order.value.shipping > 0 ? `<div class="total-row"><span>${t('invoice.shipping_short')}:</span><strong>${formatPriceHtml(order.value.shipping || 0, safeCurrency)}</strong></div>` : ''}
             <div class="total-row grand"><span>${t('invoice.grand_total_due')}:</span><strong>${grandTotal}</strong></div>
           </div>
@@ -380,6 +353,7 @@ export default {
     })
 
     return {
+      companyName, companyPhone, companyEmail, companyAddress, customer, deliveryAddress,
       lines,
       vatLabel,
       order,
@@ -423,7 +397,7 @@ export default {
   justify-content: space-between;
   align-items: flex-start;
   padding-bottom: 24px;
-  border-bottom: 2px solid #000000;
+  border-bottom: 2px solid var(--color-brand-primary, #1d6b00);
   margin-bottom: 24px;
 }
 
@@ -476,41 +450,10 @@ export default {
   gap: 14px;
 }
 
-.brand-logo-area {
-  text-align: end;
-}
-
-.logo-text {
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: 2px;
-  color: #000000;
-  margin: 0;
-}
-
-.logo-sub {
-  font-size: 10.5px;
-  color: #6b7280;
-  letter-spacing: 1.5px;
-  font-weight: 700;
-  display: block;
-}
-
-.zatca-qr-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-}
-
-.zatca-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #059669;
+.brand-logo-img {
+  height: 72px;
+  max-width: 200px;
+  object-fit: contain;
 }
 
 .invoice-meta-banner {
@@ -617,13 +560,6 @@ export default {
   margin-top: 2px;
   font-size: 12px;
   color: #4b5563;
-}
-
-.prod-warranty-inv {
-  font-size: 11.5px;
-  color: #059669;
-  display: block;
-  margin-top: 2px;
 }
 
 .invoice-totals {
@@ -744,7 +680,7 @@ export default {
   width: 44px;
   height: 44px;
   border: 4px solid #f3f4f6;
-  border-top: 4px solid #000000;
+  border-top: 4px solid var(--color-brand-primary, #1d6b00);
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin: 0 auto 16px;

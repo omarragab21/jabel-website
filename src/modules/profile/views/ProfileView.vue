@@ -839,8 +839,9 @@
                     <div class="invoice-logo-wrapper">
                       <img src="/brand/jabel-logo.png" alt="Jabel" class="invoice-logo-img" />
                     </div>
-                    <span class="invoice-company-name">{{ t('profile.company_name') }}</span>
-                    <span class="invoice-vat-number">{{ t('profile.tax_number') }}: 301204567800003</span>
+                    <span class="invoice-company-name">{{ sellerName }}</span>
+                    <span v-if="sellerPhone" class="invoice-vat-number" dir="ltr">{{ sellerPhone }}</span>
+                    <span v-if="sellerEmail" class="invoice-vat-number">{{ sellerEmail }}</span>
                   </div>
                 </div>
 
@@ -1397,6 +1398,7 @@ import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { authState, authActions } from '../../../store/auth'
+import { cleanAddress } from '../../invoice/utils/invoiceParty'
 import { useOffers } from '../../product/composables/useOffers'
 import { useLocalized } from '../../../composables/useLocalized'
 import { useSettings } from '../../../composables/useSettings'
@@ -1428,7 +1430,11 @@ const {
   cities,
 } = storeToRefs(profileStore)
 const { getActiveOfferForProduct, calculateDiscountFromOffer, calculatePriceWithOffer, fetchOffers } = useOffers()
-const { currency, fetchSettings } = useSettings()
+const { currency, fetchSettings, getSetting } = useSettings()
+// Seller details on the invoice come from the dashboard settings; whatever is not set is not printed.
+const sellerName = computed(() => String(getSetting(locale.value === 'ar' ? 'site_name_ar' : 'site_name_en') || getSetting('site_name') || t('profile.company_name')))
+const sellerPhone = computed(() => String(getSetting('support_phone') || getSetting('phone_number') || getSetting('site_contact_phone') || ''))
+const sellerEmail = computed(() => String(getSetting('support_email') || getSetting('email') || ''))
 const dialog = useDialog()
 
 // Tabs Handling
@@ -2000,7 +2006,7 @@ const getDeliveryStreet = (order) => {
     if (!order.address.includes('12345') && order.postalCode) {
       return `${order.address} ${order.postalCode}`
     }
-    return order.address
+    return cleanAddress(order.address)
   }
   if (order.shippingAddress) {
     const parts = [
