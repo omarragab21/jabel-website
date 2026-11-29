@@ -647,7 +647,7 @@ useSEO({
 
 .stats-sub-heading {
   font-size: 15px;
-  color: #94A3B8;
+  color: #FFFFFF;
   margin: 0;
   font-weight: 400;
 }
