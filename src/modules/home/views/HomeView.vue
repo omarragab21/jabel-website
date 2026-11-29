@@ -48,8 +48,6 @@
                   <a
                     v-if="resolveLink(slide.link).external"
                     :href="resolveLink(slide.link).href"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     class="hero-btn-white"
                     @click.stop
                   >
