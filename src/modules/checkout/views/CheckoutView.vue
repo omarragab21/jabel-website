@@ -1090,7 +1090,8 @@ const buildOrderData = () => {
     customerInfo.value.building ? `${t('checkout.building_number')} ${customerInfo.value.building}` : '',
     customerInfo.value.floor ? `${t('checkout.floor')} ${customerInfo.value.floor}` : '',
     customerCityLabel.value,
-    customerInfo.value.country,
+    // A bare ISO code ("SA", "JO") is noise in a delivery address; only a country name is kept.
+    /^[A-Za-z]{2}$/.test(String(customerInfo.value.country || '').trim()) ? '' : customerInfo.value.country,
   ].filter(Boolean).join(', ');
   
   return {

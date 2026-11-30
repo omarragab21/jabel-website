@@ -42,7 +42,7 @@ export function useCheckoutData({
     customerInfo.value.phone = address.phone || customerInfo.value.phone;
     customerInfo.value.address = address.address || '';
     customerInfo.value.city = address.city?.name || address.city_name || address.city || '';
-    customerInfo.value.country = address.country?.code || address.country_code || address.country?.name || address.country || 'SA';
+    customerInfo.value.country = address.country?.name || (typeof address.country === 'string' ? address.country : '') || '';
     customerInfo.value.country_id = address.country_id ?? address.country?.id ?? 1;
     customerInfo.value.city_id = address.city_id ?? address.city?.id ?? (address.city === 'جدة' ? 2 : 1);
     customerInfo.value.notes = address.notes || '';
@@ -95,7 +95,7 @@ export function useCheckoutData({
     customerInfo.value.name = user.name || '';
     customerInfo.value.phone = user.phone || '';
     customerInfo.value.email = user.email || '';
-    customerInfo.value.country = 'SA';
+    customerInfo.value.country = '';
     customerInfo.value.country_id = null;
     selectedAddressId.value = null;
     addressTab.value = 'saved';

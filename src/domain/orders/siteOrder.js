@@ -145,7 +145,9 @@ const toItem = (item = {}) => ({
   image: normalizeImageUrl(item.product?.image_url),
   // Every option of the product; `description` (or, on older orders, the notes) says which ones were chosen.
   options: Array.isArray(item.product?.options) ? item.product.options : [],
-  description: item.description && typeof item.description === 'object' ? item.description : null,
+  // Plain text ("Volume: 30 ml, Colour: Red") on current orders, { choices } on older ones.
+  description: (typeof item.description === 'string' && item.description.trim() ? item.description : null)
+    ?? (item.description && typeof item.description === 'object' ? item.description : null),
 });
 
 // Keeps the snake_case keys Profile/Invoice already read, plus the camelCase aliases.

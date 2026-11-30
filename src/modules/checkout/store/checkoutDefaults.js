@@ -18,7 +18,7 @@ export const createCustomerInfo = () => ({
   name: '',
   phone: '',
   email: '',
-  country: 'SA',
+  country: '',
   city: '',
   region: '',
   country_id: null,

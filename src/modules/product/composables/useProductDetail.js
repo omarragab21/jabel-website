@@ -454,15 +454,21 @@ const submitReview = async () => {
   try {
     await productService.submitReview(route.params.id, reviewForm.value);
     reviewStatus.value = 'success';
-    reviewMessage.value = locale.value === 'ar' ? 'شكراً لك! تم إرسال تقييمك بنجاح.' : 'Thank you! Your review has been submitted.';
+    reviewMessage.value = locale.value === 'ar'
+      ? 'شكراً لك! تم إرسال تقييمك، وسيظهر على الموقع بعد مراجعته.'
+      : 'Thank you! Your review was sent and will appear on the site once it is reviewed.';
     const reviewedId = product.value?.id || route.params.id;
     if (reviewedId) fetchReviews(reviewedId);
     setTimeout(() => {
       showAddReviewModal.value = false;
-    }, 1500);
-  } catch {
+    }, 3000);
+  } catch (error) {
     reviewStatus.value = 'error';
-    reviewMessage.value = locale.value === 'ar' ? 'حدث خطأ أثناء إرسال التقييم.' : 'Error submitting review.';
+    const detail = JSON.stringify(error?.response?.data || {});
+    const alreadyReviewed = error?.response?.status === 422 && /already submitted/i.test(detail);
+    reviewMessage.value = alreadyReviewed
+      ? (locale.value === 'ar' ? 'لقد قيّمت هذا المنتج من قبل، ولا يمكن إرسال تقييم ثانٍ.' : 'You have already reviewed this product.')
+      : (locale.value === 'ar' ? 'حدث خطأ أثناء إرسال التقييم.' : 'Error submitting review.');
   } finally {
     isSubmittingReview.value = false;
   }
