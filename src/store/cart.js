@@ -7,6 +7,8 @@ import { getCustomerToken } from '../utils/customerSession.js';
 import { createCartItemKey, hydrateCartLine, normalizeCartItems } from '../domain/cart/cartItem';
 import { applyVariant, buildVariantModel, defaultVariant } from '../domain/product/productVariants';
 import { normalizeSiteProduct } from '../services/siteDataMappers';
+import { useDialog } from '../composables/useDialog';
+import { pickText } from '../utils/localeText.js';
 
 // Per-token localStorage keys (shared-preferences style)
 // Using the customer token guarantees the same cart is loaded even if authState.user
@@ -261,6 +263,13 @@ export const cartState = reactive({
       this.wishlist = previousWishlist;
       this.saveWishlist();
       console.error('Wishlist sync failed', err);
+      // The heart went back to its old state; say why, instead of failing silently.
+      useDialog().alert(
+        wasInWishlist
+          ? pickText('تعذّر إزالة المنتج من المفضلة. حاول مرة أخرى لاحقاً.', 'Could not remove the product from your wishlist. Please try again later.')
+          : pickText('تعذّرت إضافة المنتج إلى المفضلة. حاول مرة أخرى لاحقاً.', 'Could not add the product to your wishlist. Please try again later.'),
+        { type: 'error', title: pickText('المفضلة', 'Wishlist') },
+      );
     }
   },
 
