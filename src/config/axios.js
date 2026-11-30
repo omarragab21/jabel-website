@@ -36,9 +36,9 @@ const sanitizeParameters = (parameters = {}) => Object.fromEntries(
 
 export const getRequestTimeout = (url = '') => {
   const path = String(url).split('?')[0].replace(/^\/api/, '');
-  if (/^\/frontend\/(settings|categories|offers|sliders)(\/|$)/.test(path)) return 4000;
-  if (/^\/frontend\/products\/[^/]+$/.test(path)) return 6000;
-  if (/^\/frontend\/products(\/|$)/.test(path)) return 6000;
+  if (/^\/(frontend|v1\/website)\/(settings|categories|offers|sliders)(\/|$)/.test(path)) return 4000;
+  if (/^\/(frontend|v1\/website)\/products\/[^/]+$/.test(path)) return 6000;
+  if (/^\/(frontend|v1\/website)\/products(\/|$)/.test(path)) return 6000;
   return 6000;
 };
 
