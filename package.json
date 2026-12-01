@@ -7,7 +7,7 @@
     "dev": "vite",
     "lint": "eslint .",
     "typecheck": "vue-tsc --noEmit",
-    "test:unit": "node --test ../tests/newsBar.test.js ../tests/socialAuth.test.js ../tests/dashboardVariants.test.js ../tests/productVariants.test.js ../tests/siteSettingsNoDefaults.test.js ../tests/siteStatus.test.js ../tests/seoMeta.test.js ../tests/brandPalette.test.js ../tests/currencyLabel.test.js ../tests/bilingualText.test.js ../tests/legalHero.test.js ../tests/categoryColor.test.js ../tests/bannerAnimation.test.js ../tests/imageCache.test.js ../tests/apiCache.test.js ../tests/assistant.test.js",
+    "test:unit": "node --test ../tests/newsBar.test.js ../tests/socialAuth.test.js ../tests/dashboardVariants.test.js ../tests/productVariants.test.js ../tests/siteSettingsNoDefaults.test.js ../tests/siteStatus.test.js ../tests/seoMeta.test.js ../tests/brandPalette.test.js ../tests/currencyLabel.test.js ../tests/bilingualText.test.js ../tests/legalHero.test.js ../tests/categoryColor.test.js ../tests/bannerAnimation.test.js ../tests/imageCache.test.js ../tests/apiCache.test.js ../tests/assistant.test.js ../tests/checkoutWallet.test.js",
     "test": "npm run test:unit && playwright test ../tests/e2e/smoke.spec.js --config=../playwright.config.js",
     "build": "node scripts/generateFeed.js && vite build && node scripts/renameShell.js",
     "preview": "vite preview",

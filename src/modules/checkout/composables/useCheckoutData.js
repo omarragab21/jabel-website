@@ -2,6 +2,8 @@ import { computed, onUnmounted } from 'vue';
 import settingsService from '../../../services/settingsService';
 import { booleanSetting, firstSetting, numericSetting, settingsToObject, vatPercentage } from '../../../utils/siteSettings';
 import { profileService } from '../../profile/services/profileService';
+import { walletService } from '../../../services/walletService';
+import { walletBalanceOf } from '../../../domain/wallet/customerWallet';
 
 export function useCheckoutData({
   state,
@@ -137,8 +139,20 @@ export function useCheckoutData({
     }
   };
 
+  // The customer's real balance. A visitor, a failed request or a server without the wallet route reads as 0
+  // (checkout goes on without the wallet). With nothing left to spend, "pay with wallet" is switched off.
   const fetchWalletBalance = async () => {
-    walletBalance.value = 0;
+    if (!authState.token) {
+      walletBalance.value = 0;
+    } else {
+      try {
+        walletBalance.value = walletBalanceOf(await walletService.getWallet());
+      } catch (error) {
+        walletBalance.value = 0;
+        console.warn('Checkout wallet unavailable; continuing without it', error?.response?.status || error?.message);
+      }
+    }
+    if (walletBalance.value <= 0 && state.useWallet) state.useWallet.value = false;
   };
 
   const handlePageShow = (event) => {

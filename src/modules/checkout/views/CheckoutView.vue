@@ -707,6 +707,7 @@ const {
     cities,
     cityShippingRate,
     settings,
+    useWallet,
     walletBalance,
     freeDeliveryThreshold,
     shippingCost,

@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { freeShippingThreshold } from '../../../domain/cart/summaryRows.js';
+import { walletSplit } from '../../../domain/wallet/customerWallet.js';
 
 export function useCheckoutTotals({
   cartState,
@@ -49,15 +50,10 @@ export function useCheckoutTotals({
     taxableAmount.value + shippingAmount.value + taxAmount.value
   ));
 
-  const walletPayment = computed(() => {
-    if (!useWallet.value) return 0;
-    return roundMoney(Math.min(walletBalance.value, grandTotal.value));
-  });
-
-  const remainingAmount = computed(() => {
-    if (!useWallet.value) return grandTotal.value;
-    return roundMoney(Math.max(0, grandTotal.value - walletBalance.value));
-  });
+  // The wallet pays min(balance, total); the rest goes to the chosen payment method.
+  const walletPaymentSplit = computed(() => walletSplit(grandTotal.value, walletBalance.value, useWallet.value));
+  const walletPayment = computed(() => walletPaymentSplit.value.walletPayment);
+  const remainingAmount = computed(() => walletPaymentSplit.value.remaining);
 
   const effectivePaymentMethod = computed(() => (
     remainingAmount.value <= 0
