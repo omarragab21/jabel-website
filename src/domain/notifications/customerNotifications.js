@@ -5,7 +5,7 @@
 // - the public feed in Firestore (new products and offers), passed in by the caller.
 // Read state is per browser (localStorage), shared with the live feed (firebase/notificationsStore.js).
 import { parseCancelReason } from '../order/orderOptions.js';
-import { statusText } from '../orders/orderStatusAlerts.js';
+import { returnStatusText, statusText } from '../orders/orderStatusAlerts.js';
 
 const READ_KEY = 'notifications_read';
 const MAX_ITEMS = 50;
@@ -44,6 +44,32 @@ export const orderNotifications = (orders = [], lang = 'ar') => {
   return list.sort((a, b) => b.at - a.at);
 };
 
+/** Notifications for each return request: filed, and the decision (with the admin's note). */
+export const returnNotifications = (returns = [], lang = 'ar') => {
+  const en = lang === 'en';
+  const list = [];
+  returns.forEach((ret) => {
+    if (!ret || ret.id === undefined || ret.id === null) return;
+    const number = ret.returnNumber || ret.return_number || `#${ret.id}`;
+    const status = String(ret.status || '').toLowerCase();
+    const add = (event, at, title) => {
+      const time = timeOf(at);
+      if (time !== null) list.push({ id: `return-${ret.id}-${event}`, title, created_at: new Date(time).toISOString(), at: time, link: '/profile?tab=returns' });
+    };
+    add('filed', ret.created_at || ret.date, en ? `Your return request ${number} was received` : `تم استلام طلب الإرجاع ${number}`);
+    if (status && status !== 'pending') {
+      const note = String(ret.adminNotes || '').trim();
+      const base = status === 'approved'
+        ? (en ? `Your return request ${number} was approved` : `تمت الموافقة على طلب الإرجاع ${number}`)
+        : status === 'rejected'
+          ? (en ? `Your return request ${number} was rejected` : `تم رفض طلب الإرجاع ${number}`)
+          : (en ? `Return request ${number}: ${returnStatusText(status, 'en')}` : `طلب الإرجاع ${number}: ${returnStatusText(status, 'ar')}`);
+      add(`status-${status}`, ret.approved_at || ret.completed_at || ret.updated_at || ret.created_at, note ? `${base} — ${en ? 'note' : 'ملاحظة الإدارة'}: ${note}` : base);
+    }
+  });
+  return list;
+};
+
 export const readIds = () => {
   try {
     const list = JSON.parse(globalThis.localStorage?.getItem(READ_KEY) || '[]');
@@ -60,8 +86,8 @@ export const markRead = (ids) => {
   } catch { /* storage unavailable */ }
 };
 
-/** Orders + public feed in one list, newest first, with each item's read state. */
-export const customerNotifications = (orders = [], feed = [], lang = 'ar') => {
+/** Orders + returns + public feed in one list, newest first, with each item's read state. */
+export const customerNotifications = (orders = [], feed = [], lang = 'ar', returns = []) => {
   const read = readIds();
   const fromFeed = feed.map((item) => ({
     id: item.id,
@@ -70,7 +96,7 @@ export const customerNotifications = (orders = [], feed = [], lang = 'ar') => {
     at: item.at,
     link: item.link,
   }));
-  return [...orderNotifications(orders, lang), ...fromFeed]
+  return [...orderNotifications(orders, lang), ...returnNotifications(returns, lang), ...fromFeed]
     .sort((a, b) => b.at - a.at)
     .slice(0, MAX_ITEMS)
     .map((item) => ({ ...item, is_read: read.has(item.id) }));

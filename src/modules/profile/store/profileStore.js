@@ -53,12 +53,13 @@ export const useProfileStore = defineStore('profileFeature', {
 
       this.addressesList = addressesResult.status === 'fulfilled' ? addressesResult.value : [];
       this.ordersList = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
+      this.returnsList = returnsResult.status === 'fulfilled' ? returnsResult.value : [];
       this.notificationsList = customerNotifications(
         this.ordersList,
         feedResult.status === 'fulfilled' ? feedResult.value : [],
         currentLang(),
+        this.returnsList,
       ).map((notification) => normalizeNotification(notification, { localized, formatDate }));
-      this.returnsList = returnsResult.status === 'fulfilled' ? returnsResult.value : [];
       this.loadingData = false;
       return this.user;
     },
@@ -76,9 +77,10 @@ export const useProfileStore = defineStore('profileFeature', {
     },
 
     async fetchNotifications({ localized, formatDate }) {
-      const [ordersResult, feedResult] = await Promise.allSettled([profileService.getOrders(), profileService.getPublicFeed()]);
+      const [ordersResult, feedResult, returnsResult] = await Promise.allSettled([profileService.getOrders(), profileService.getPublicFeed(), profileService.getReturns()]);
       if (ordersResult.status === 'fulfilled') this.ordersList = ordersResult.value;
-      this.notificationsList = customerNotifications(this.ordersList, feedResult.status === 'fulfilled' ? feedResult.value : [], currentLang())
+      if (returnsResult.status === 'fulfilled') this.returnsList = returnsResult.value;
+      this.notificationsList = customerNotifications(this.ordersList, feedResult.status === 'fulfilled' ? feedResult.value : [], currentLang(), this.returnsList)
         .map((notification) => normalizeNotification(notification, { localized, formatDate }));
     },
 

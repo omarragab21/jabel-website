@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { authState } from '../store/auth';
 import { listSiteOrders } from '../modules/invoice/services/siteOrdersApi';
-import { SEEN_KEY, findOrderChanges, toOrderToast } from '../domain/orders/orderStatusAlerts';
+import { RETURN_SEEN_KEY, SEEN_KEY, findOrderChanges, findReturnChanges, toOrderToast, toReturnToast } from '../domain/orders/orderStatusAlerts';
+import { returnsService } from '../services/returnsService';
 import { openCouponFromLink } from '../store/couponDialog';
 import { armNotificationSound, playNotificationSound } from '../utils/notificationSound';
 
@@ -54,6 +55,19 @@ const checkOrders = async () => {
       showToast(message);
       playNotificationSound();
       if (push) push.showLocalNotification({ ...message, tag: `order-${change.order.id}-${change.order.status}` });
+    }
+  } catch { /* the next check tries again */ }
+  try {
+    const returns = await returnsService.listMine();
+    let previous = null;
+    try { previous = JSON.parse(localStorage.getItem(RETURN_SEEN_KEY) || 'null'); } catch { /* start from today's state */ }
+    const { snapshot, changes } = findReturnChanges(returns, previous);
+    try { localStorage.setItem(RETURN_SEEN_KEY, JSON.stringify(snapshot)); } catch { /* storage unavailable */ }
+    for (const change of changes) {
+      const message = toReturnToast(change, ar.value ? 'ar' : 'en');
+      showToast(message);
+      playNotificationSound();
+      if (push) push.showLocalNotification({ ...message, tag: `return-${change.ret.id}-${change.ret.status}` });
     }
   } catch { /* the next check tries again */ } finally {
     polling = false;
@@ -129,7 +143,7 @@ watch(isLoggedIn, (signedIn) => {
     if (push) load().catch(() => {});
     checkOrders();
   } else {
-    try { localStorage.removeItem(SEEN_KEY); } catch { /* storage unavailable */ }
+    try { localStorage.removeItem(SEEN_KEY); localStorage.removeItem(RETURN_SEEN_KEY); } catch { /* storage unavailable */ }
   }
 });
 onUnmounted(() => {

@@ -43,3 +43,48 @@ export const toOrderToast = ({ order, kind }, lang = 'ar') => {
   }
   return { title: en ? `Update on order ${number}` : `تحديث على الطلب ${number}`, body: en ? `The order is now: ${statusText(order.status, 'en')}.` : `أصبحت حالة الطلب: ${statusText(order.status, 'ar')}.`, link: '/profile?tab=orders' };
 };
+
+// ---- Return requests: the same idea, one snapshot of statuses per browser.
+export const RETURN_SEEN_KEY = 'return_status_seen';
+
+const RETURN_TEXT = {
+  pending: ['قيد المراجعة', 'Under review'],
+  approved: ['تمت الموافقة', 'Approved'],
+  rejected: ['مرفوض', 'Rejected'],
+  completed: ['تم الاسترجاع', 'Refunded'],
+};
+
+export const returnStatusText = (status, lang = 'ar') => {
+  const pair = RETURN_TEXT[String(status || '').toLowerCase()];
+  return pair ? pair[lang === 'en' ? 1 : 0] : String(status || '');
+};
+
+const returnSnapshot = (returns = []) => Object.fromEntries(
+  returns.filter((ret) => ret?.id !== undefined && ret?.id !== null).map((ret) => [String(ret.id), String(ret.status || '')]),
+);
+
+/** { snapshot, changes: [{ ret, kind: 'status' }] } — empty on the first check, and only for a status that really changed. */
+export const findReturnChanges = (returns = [], previous = null) => {
+  const snapshot = returnSnapshot(returns);
+  if (!previous || typeof previous !== 'object') return { snapshot, changes: [] };
+  const changes = [];
+  returns.forEach((ret) => {
+    const before = previous[String(ret.id)];
+    if (before !== undefined && before !== String(ret.status || '')) changes.push({ ret, kind: 'status' });
+  });
+  return { snapshot, changes };
+};
+
+export const toReturnToast = ({ ret }, lang = 'ar') => {
+  const number = ret.returnNumber || ret.return_number || `#${ret.id}`;
+  const en = lang === 'en';
+  const note = String(ret.adminNotes || '').trim();
+  const status = String(ret.status || '').toLowerCase();
+  const title = status === 'approved'
+    ? (en ? `Return request ${number} approved` : `تمت الموافقة على طلب الإرجاع ${number}`)
+    : status === 'rejected'
+      ? (en ? `Return request ${number} rejected` : `تم رفض طلب الإرجاع ${number}`)
+      : (en ? `Update on return request ${number}` : `تحديث على طلب الإرجاع ${number}`);
+  const base = en ? `The request is now: ${returnStatusText(status, 'en')}.` : `أصبحت حالة الطلب: ${returnStatusText(status, 'ar')}.`;
+  return { title, body: note ? `${base} ${en ? 'Note' : 'ملاحظة الإدارة'}: ${note}` : base, link: '/profile?tab=returns' };
+};
