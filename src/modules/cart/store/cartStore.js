@@ -2,6 +2,8 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { cartState as legacyCartState } from '../../../store/cart';
 import { cartService } from '../services/cartService';
+import { localizeApiMessage } from '../../../utils/apiMessages';
+import { currentLang } from '../../../utils/localeText';
 import { clearActiveCoupon, readActiveCoupon, saveActiveCoupon } from '../../../services/activeCouponStorage';
 
 export const useCartStore = defineStore('cartFeature', () => {
@@ -53,7 +55,7 @@ export const useCartStore = defineStore('cartFeature', () => {
       appliedCoupon.value = null;
       discountAmount.value = 0;
       clearActiveCoupon();
-      couponMessage.value = error.response?.data?.message || fallback('cart.coupon_invalid', 'رمز الكوبون غير صالح');
+      couponMessage.value = localizeApiMessage(error.response?.data?.message, currentLang()) || fallback('cart.coupon_invalid', 'رمز الكوبون غير صالح');
       couponMessageType.value = 'error';
       return false;
     } finally {

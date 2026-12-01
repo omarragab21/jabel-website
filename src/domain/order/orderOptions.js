@@ -170,7 +170,9 @@ export const orderItemChoices = (orderItem, entries = [], lang = '') => {
     const options = orderItem.description.split(', ').map((part) => {
       const at = part.indexOf(': ');
       return at > 0 ? { id: 0, group: part.slice(0, at), name: part.slice(at + 2), hex: null } : { id: 0, group: '', name: part, hex: null };
-    }).filter((option) => option.name);
+    }).filter((option) => option.name)
+      // An item without options is stored with its own name as the description: that is not a variant.
+      .filter((option) => option.group || ![orderItem.name, orderItem.product_name, orderItem.product?.name].some((name) => name && String(name).trim().toLowerCase() === option.name.trim().toLowerCase()));
     return options.length ? [{ quantity: Math.max(1, Math.floor(Number(orderItem.quantity) || 1)), options }] : [];
   }
 

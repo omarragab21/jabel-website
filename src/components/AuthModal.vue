@@ -222,6 +222,7 @@ import { buildSocialLoginPayload } from '../utils/socialLoginPayload'
 import { authActions, authState } from '../store/auth'
 import api from '../config/axios'
 import { validatePhoneByCountry } from '../data/countries'
+import { apiErrorText } from '../utils/apiMessages'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -424,7 +425,7 @@ const cleanAuthQuery = () => {
 const getServerErrorMessage = (error, fallback) => {
   const response = error?.response?.data
   const fieldError = response?.errors && Object.values(response.errors).flat()[0]
-  if (fieldError) return fieldError
+  if (fieldError) return apiErrorText(error, locale.value) || fieldError
   if (error?.response?.status === 401 || error?.response?.status === 422) {
     return fallback
   }

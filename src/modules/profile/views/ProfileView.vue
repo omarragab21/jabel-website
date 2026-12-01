@@ -1039,6 +1039,7 @@
                           <img :src="getImageUrl(item.image)" class="p-mini-img" alt="" @error="$event.target.src = '/brand/jabel-icon.png'" />
                           <div class="p-mini-info">
                             <span class="p-mini-name">{{ item.name || '—' }}</span>
+                            <span v-for="(line, lineIndex) in variantLinesFor(item, selectedOrderForReturn)" :key="lineIndex" class="p-mini-variant">{{ line }}</span>
                             <span class="p-mini-price"><PriceText :value="item.unit_price || item.price || 0" :currency="currency" /></span>
                             <span v-if="getReturnMaxQuantity(item) < 1" class="p-mini-max is-empty">{{ t('profile.return_fully_requested') }}</span>
                             <span v-else class="p-mini-max">{{ t('profile.return_max_quantity', { max: getReturnMaxQuantity(item) }) }}</span>
@@ -1110,6 +1111,7 @@
                       <div v-if="ret.items?.length" class="ret-items-summary">
                         <span v-for="item in ret.items" :key="`${ret.id}-${item.orderItemId || item.id}`">
                           {{ item.productName }} × {{ item.quantity }} · {{ formatReturnCondition(item.condition) }}
+                          <small v-for="(line, lineIndex) in returnVariantLines(ret, item)" :key="lineIndex" class="ret-variant">{{ line }}</small>
                         </span>
                       </div>
                       <div class="ret-reason"><strong>{{ t('profile.reason') }}:</strong> {{ ret.reason }}</div>
@@ -1413,7 +1415,7 @@ import { cartState } from '../../../store/cart'
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue'
 import { orderItemChoices, parseCancelReason, parseOrderOptions } from '../../../domain/order/orderOptions'
 import { summaryRows } from '../../../domain/cart/summaryRows.js'
-import { localizeApiMessage } from '../../../utils/apiMessages.js'
+import { localizeApiMessage, apiErrorText } from '../../../utils/apiMessages.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -2381,6 +2383,21 @@ const openReturnForm = () => {
   returnReason.value = ''
 }
 
+// "Pack Size: 50 ml، Colour: Black": the variant that was ordered, read from the order item.
+const variantLinesFor = (orderItem, order) => {
+  const separator = locale.value === 'ar' ? '، ' : ', '
+  return orderItemChoices(orderItem, parseOrderOptions(order?.notes), locale.value)
+    .map((choice) => choice.options.map((option) => (option.group ? `${option.group}: ${option.name}` : option.name)).join(separator))
+    .filter(Boolean)
+}
+
+// The return only names the order item; its variant is on the order, which the customer already has loaded.
+const returnVariantLines = (ret, item) => {
+  const order = (ordersList.value || []).find((o) => String(o.id) === String(ret.orderId))
+  const orderItem = (order?.items || []).find((i) => String(i.id) === String(item.orderItemId))
+  return orderItem ? variantLinesFor(orderItem, order) : []
+}
+
 const submitReturnRequest = async () => {
   if (!selectedOrderForReturn.value || !selectedReturnItems.value.length) return
   loadingData.value = true
@@ -2405,7 +2422,7 @@ const submitReturnRequest = async () => {
   } catch (err) {
     console.error('Return request error:', err)
     console.error('Error response:', err.response?.data)
-    dialog.alert(err.response?.data?.message || err.message || t('profile.send_request_failed'), {
+    dialog.alert(apiErrorText(err, locale.value) || err.message || t('profile.send_request_failed'), {
       type: 'error',
       title: t('profile.return_request'),
     })
@@ -4915,6 +4932,18 @@ html[dir="ltr"] .input-relative select {
   font-size: 16px;
   line-height: 24px;
   color: #000000;
+}
+
+.p-mini-variant {
+  display: block;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.ret-variant {
+  display: block;
+  margin-top: 2px;
+  color: #6b7280;
 }
 
 .payment-badge {
