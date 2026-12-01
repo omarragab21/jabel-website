@@ -44,7 +44,7 @@ export function useCheckoutData({
     customerInfo.value.city = address.city?.name || address.city_name || address.city || '';
     customerInfo.value.country = address.country?.name || (typeof address.country === 'string' ? address.country : '') || '';
     customerInfo.value.country_id = address.country_id ?? address.country?.id ?? 1;
-    customerInfo.value.city_id = address.city_id ?? address.city?.id ?? (address.city === 'جدة' ? 2 : 1);
+    customerInfo.value.city_id = address.city_id ?? address.city?.id ?? 1;
     customerInfo.value.notes = address.notes || '';
 
     if (customerInfo.value.city_id && settings.value.enable_city_shipping) {

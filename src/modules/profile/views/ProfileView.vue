@@ -763,7 +763,7 @@
                   <h4 class="card-heading-md">{{ t('profile.payment_method') }}</h4>
                   <div class="card-divider-line"></div>
                   <div class="payment-method-row">
-                    <span class="mada-badge">{{ (selectedOrderDetails.raw?.payment_method === 'cash_on_delivery' || selectedOrderDetails.paymentMethod === t('invoice.payment_cod')) ? 'COD' : 'MADA' }}</span>
+                    <span class="payment-badge">{{ (selectedOrderDetails.raw?.payment_method === 'cash_on_delivery' || selectedOrderDetails.paymentMethod === t('invoice.payment_cod')) ? 'COD' : 'CARD' }}</span>
                     <span class="payment-method-text">{{ selectedOrderDetails.paymentMethod || t('profile.default_payment_display') }}</span>
                   </div>
                 </div>
@@ -951,7 +951,7 @@
                 <!-- 7. Bottom Footer Bar -->
                 <div class="invoice-footer-frame">
                   <span class="invoice-thanks-note">{{ t('profile.invoice_thanks') }}</span>
-                  <span class="invoice-payment-method">{{ t('profile.payment_method') }}: {{ ((activeModalOrder || selectedOrderDetails)?.paymentMethod || t('invoice.not_specified')).replace('مدى (mada)', t('profile.credit_card')) }}</span>
+                  <span class="invoice-payment-method">{{ t('profile.payment_method') }}: {{ ((activeModalOrder || selectedOrderDetails)?.paymentMethod || t('invoice.not_specified')) }}</span>
                 </div>
               </div>
 
@@ -1674,7 +1674,7 @@ const localizedCountryName = computed(() => {
   if (userCountryObj.value) {
     return locale.value === 'ar' ? userCountryObj.value.nameAr : userCountryObj.value.nameEn;
   }
-  return form.country || (locale.value === 'ar' ? 'المملكة العربية السعودية' : 'Saudi Arabia');
+  return form.country || (locale.value === 'ar' ? 'الأردن' : 'Jordan');
 });
 
 const selectDefaultAddress = async (addr) => {
@@ -4917,7 +4917,7 @@ html[dir="ltr"] .input-relative select {
   color: #000000;
 }
 
-.mada-badge {
+.payment-badge {
   display: flex;
   align-items: center;
   justify-content: center;

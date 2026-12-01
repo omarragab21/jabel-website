@@ -147,7 +147,7 @@
                 <div class="field-group field-phone">
                   <label class="field-label">{{ t('checkout.mobile_number') }}</label>
                   <div class="phone-input-wrapper">
-                    <span class="phone-country-code">+966</span>
+                    <span class="phone-country-code">+962</span>
                     <div class="phone-line-divider"></div>
                     <input 
                       type="tel" 

@@ -165,7 +165,7 @@
           </p>
         </div>
 
-        <!-- Numbers Row (RTL: 100% on right, +10 سنوات center, إيطالي on left) -->
+        <!-- Numbers Row (RTL: 100% on right, +10 years center, third stat on left) -->
         <div v-if="visibleStats.length" class="stats-numbers-row" :style="{ '--cols': visibleStats.length }">
           
           <!-- Stat 1: 100% -->
@@ -186,7 +186,7 @@
             </div>
           </div>
 
-          <!-- Stat 3: إيطالي -->
+          <!-- Stat 3 -->
           <div v-if="hasStat(3)" class="stat-metric-block">
             <div v-if="t('about_stat_3_value')" class="stat-number-val">
               {{ t('about_stat_3_value') }}

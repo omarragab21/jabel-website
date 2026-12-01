@@ -354,9 +354,9 @@ const homeOffersTitle = computed(() => (!homeSettingsReady.value ? '' : currentL
 useSEO({
   // The dashboard's SEO text (Settings > SEO & link preview) wins here; the text below is used until one is set.
   siteWide: true,
-  title: 'جبل (Jabel) - أجهزة مطبخ بمعايير إيطالية فاخرة',
-  description: 'تسوق أفضل مواقد الغاز الإيطالية، أفران البلت إن، وشفاطات المطابخ الفاخرة بأعلى معايير الأمان والجودة وضمان شامل معتمد.',
-  keywords: 'جبل, أجهزة مطبخ, مواقد غاز, أفران بلت إن, شفاطات إيطالية, ميكروويف بلت إن, Jabel, أجهزة إيطالية'
+  title: 'جبل (Jabel) - منتجات الصحة والعناية الشخصية',
+  description: 'تسوق منتجات الصحة والعناية الشخصية الأصلية من جبل في الأردن: فيتامينات ومكملات وعناية بالبشرة والشعر، بأسعار تنافسية وتوصيل سريع.',
+  keywords: 'جبل, Jabel, Dr Jabal, منتجات صحية, عناية شخصية, فيتامينات, مكملات غذائية, عناية بالبشرة, الأردن'
 });
 
 const offersSliderRef = ref(null);
@@ -433,7 +433,7 @@ const displayHeroSlides = computed(() => {
 
       return {
         id: s.id || idx,
-        tag: isAr ? 'معايير إيطالية فاخرة' : 'Luxury Italian Standards',
+        tag: '',
         title: forLang(title),
         title_sub: '',
         description: forLang(desc),
