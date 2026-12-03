@@ -760,7 +760,8 @@
 .btn-add-to-cart:active:not(:disabled) { background: var(--color-button-active); }
 
 .btn-add-to-cart:disabled {
-  background: #94A3B8;
+  background: #BFBFBF;
+  color: #64748B;
   cursor: not-allowed;
 }
 
@@ -836,3 +837,6 @@
     aspect-ratio: 1 / 1;
   }
 }
+
+/* The product could not be loaded: the retry card under the breadcrumb. */
+.product-load-error { padding-top: 40px; padding-bottom: 40px; }

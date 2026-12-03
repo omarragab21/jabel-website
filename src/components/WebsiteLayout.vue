@@ -265,6 +265,8 @@
               <li><router-link to="/page/terms">{{ currentLang === 'ar' ? 'الشروط والأحكام' : 'Terms & Conditions' }}</router-link></li>
               <li><router-link to="/returns-policy">{{ currentLang === 'ar' ? 'سياسة الإرجاع والاستبدال' : 'Returns & Exchange Policy' }}</router-link></li>
               <li><router-link to="/faq">{{ currentLang === 'ar' ? 'الأسئلة الشائعة' : 'FAQ' }}</router-link></li>
+              <!-- HIDDEN for now: the blog (route commented out in router/index.js). -->
+              <!-- <li><router-link to="/blog">{{ currentLang === 'ar' ? 'المدونة' : 'Blog' }}</router-link></li> -->
             </ul>
           </div>
 

@@ -1,9 +1,26 @@
 <template>
   <div class="checkout-page">
     <div class="container container-checkout">
-      <CheckoutProgress :current-step="currentStep" :steps="progressSteps" />
+      <CheckoutProgress :current-step="currentStep" :steps="progressSteps" :failure="orderFailed ? 'warning' : ''" />
 
-      <div class="checkout-layout" :class="{ 'confirmation-layout': currentStep === 5 }">
+      <!-- other_desgin_cases/furniture-order-failure: the order could not be placed (no answer / server error). -->
+      <div v-if="orderFailed" class="checkout-order-failed">
+        <StatusResultCard
+          variant="warning"
+          testid="order-failure-card"
+          :title="orderFailedText.title"
+          :description="orderFailedText.desc"
+          :meta-title="orderFailedText.metaTitle"
+          :meta-text="orderFailedText.metaSub"
+          :primary-label="orderSubmitting ? L('جاري المحاولة...', 'Trying again...') : orderFailedText.retry"
+          :secondary-label="orderFailedText.back"
+          :busy="orderSubmitting"
+          @primary="retryOrder"
+          @secondary="router.push('/cart')"
+        />
+      </div>
+
+      <div v-else class="checkout-layout" :class="{ 'confirmation-layout': currentStep === 5 }">
         <!-- Main Content (Steps) -->
         <div class="main-checkout-content">
           <div
@@ -581,7 +598,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { cartState } from '../../../store/cart';
 import { authState } from '../../../store/auth';
 import { useOffers } from '../../product/composables/useOffers';
@@ -590,6 +607,8 @@ import { useDialog } from '../../../composables/useDialog';
 import { useSettings } from '../../../composables/useSettings';
 import { useCheckoutPricing } from '../../../composables/useCheckoutPricing';
 import CheckoutProgress from '../components/CheckoutProgress.vue';
+import StatusResultCard from '../../../components/StatusResultCard.vue';
+import { isLoadFailure, statusText } from '../../../domain/site/statusStates';
 import { useCheckoutStore } from '../store/checkoutStore';
 import { defaultCityOptions, regionsForCity, joinCityRegion } from '../../../data/jordanPlaces';
 import AddressModal from '../../../components/AddressModal.vue';
@@ -617,6 +636,7 @@ import { logPayment } from '../../../utils/terminalLogger.js';
 import { summaryRows } from '../../../domain/cart/summaryRows.js';
 
 const router = useRouter();
+const route = useRoute();
 const { t, locale } = useI18n();
 const dialog = useDialog();
 const checkoutStore = useCheckoutStore();
@@ -797,15 +817,30 @@ onMounted(async () => {
     customerInfo.value.email = authState.user.email || '';
   }
   
-  // The saved addresses load alongside the rest (the address step shows a shimmer until they arrive).
+  // Load addresses, settings, offers, wallet, active coupon, and refreshed cart in parallel so
+  // checkout never stalls in a serial waterfall or flashes stale defaults before restoring the coupon.
   const addressesReady = fetchUserData();
+  const settingsReady = fetchSettings();
+  const offersReady = fetchOffers();
+  const walletReady = fetchWalletBalance();
+  const couponReady = restoreCoupon();
+
   await cartState.refreshCartItems();
-  await fetchOffers();
-  await fetchSettings();
-  await fetchWalletBalance();
-  await addressesReady;
-  await restoreCoupon();
+  await Promise.allSettled([offersReady, settingsReady, walletReady, addressesReady, couponReady]);
+  await resumeFromFailure();
 });
+
+// The payment failure page sends the customer back here: ?step=payment (choose the payment method again) or
+// ?step=review (confirm and pay again). The step is only skipped to when the delivery address is complete.
+const resumeFromFailure = async () => {
+  const target = { payment: 3, review: 4 }[String(route.query.step || '')];
+  if (!target || cartState.items.length === 0) return;
+  const info = customerInfo.value;
+  if (!info.name || !info.phone || !info.address || !info.city) return;
+  if (settings.value.enable_city_shipping && info.city_id) await fetchCityShippingRate(info.city_id);
+  currentStep.value = target;
+  router.replace({ path: route.path }).catch(() => {});
+};
 
 // Preserve the original view-scoped lifecycle: a fresh checkout starts from
 // the default state when the route is left and later opened again.
@@ -1112,8 +1147,10 @@ const buildOrderData = () => {
     payment_method: effectivePaymentMethod.value,
     use_wallet: useWallet.value,
     wallet_amount: walletPayment.value,
-    coupon_code: appliedCoupon.value?.code || null,
-    notes: (appliedCoupon.value ? `Coupon: ${appliedCoupon.value.code}. ` : '') + (customerInfo.value.notes || ''),
+    coupon_code: discountAmount.value > 0 ? (appliedCoupon.value?.code || couponCode.value?.trim() || null) : null,
+    notes: (discountAmount.value > 0 && (appliedCoupon.value?.code || couponCode.value?.trim())
+      ? `Coupon: ${appliedCoupon.value?.code || couponCode.value.trim()}. `
+      : '') + (customerInfo.value.notes || ''),
     is_gift: isGift.value,
     gift_message: isGift.value ? giftMessage.value : null,
     ...(offerId ? { offer_id: offerId } : {}),
@@ -1273,6 +1310,7 @@ const confirmOrder = async () => {
     // then reuse the same server-side key instead of risking a second order.
     if (cartCleanupSucceeded) {
       try {
+        removeCoupon();
         clearOrderAttempt(localStorage, orderAttempt.idempotencyKey, orderData);
       } catch (storageError) {
         console.error('Failed to clear completed order attempt:', storageError);
@@ -1296,11 +1334,26 @@ const confirmOrder = async () => {
       checkoutStockError.value = unavailableItem || null;
       return;
     }
+    // No answer, a server error, or the payment session could not start: the order failure screen. A refusal with a
+    // reason of its own (4xx) is still told in a dialog, so the customer sees what to fix.
+    if (!err.response || isLoadFailure(err)) {
+      orderFailed.value = true;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message;
     dialog.alert(errorMsg || t('checkout.order_error'), { type: 'error', title: t('checkout.order_error_title') });
   } finally {
     orderSubmitting.value = false;
   }
+};
+
+const orderFailed = ref(false);
+const orderFailedText = computed(() => statusText('orderFailed', currentLocale.value === 'en' ? 'en' : 'ar'));
+// The same review step, sent again (a card attempt reuses its idempotency key, so it cannot be charged twice).
+const retryOrder = async () => {
+  orderFailed.value = false;
+  await confirmOrder();
 };
 
 const prevStep = () => {

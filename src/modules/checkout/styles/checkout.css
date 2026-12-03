@@ -3215,3 +3215,8 @@ box-shadow: 0 10px 20px rgba(100, 116, 139, 0.2);
 .address-card-skeleton .address-sk-line { width: 85%; }
 .address-card-skeleton .address-sk-line.short { width: 55%; }
 .address-tabs-bar button:disabled { cursor: default; opacity: 0.7; }
+
+/* The order failure card sits in the checkout container, under the progress band. */
+.checkout-order-failed { margin-top: 40px; }
+.checkout-order-failed :deep(.status-result) { padding: 0 0 40px; background: transparent; }
+@media (max-width: 768px) { .checkout-order-failed { margin-top: 24px; } }

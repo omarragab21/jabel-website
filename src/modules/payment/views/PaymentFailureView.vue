@@ -1,158 +1,52 @@
 <template>
-  <div class="payment-failure-page">
-    <div class="payment-failure-card">
-      <div class="failure-icon">
-        <i class="fas fa-times-circle"></i>
-      </div>
-      <h1>{{ t('common.payment_failed_title') }}</h1>
-      <p>{{ t('common.payment_failed_desc') }}</p>
-      <p v-if="errorMessage" class="error-detail">{{ errorMessage }}</p>
-      <div class="actions">
-        <button class="retry-btn" @click="goCheckout">{{ t('common.back_to_checkout') }}</button>
-        <button class="home-btn" @click="goHome">{{ t('common.home') }}</button>
-      </div>
+  <!-- other_desgin_cases/furniture-payment-failure -->
+  <div class="payment-failure-page" :dir="lang === 'en' ? 'ltr' : 'rtl'" data-testid="payment-failure">
+    <div class="container">
+      <CheckoutProgress :current-step="5" :steps="steps" failure="error" />
     </div>
+    <StatusResultCard
+      variant="error"
+      testid="payment-failure-card"
+      :title="text.title"
+      :description="text.desc"
+      :meta-title="errorCode ? `${text.codeLabel}: ${errorCode}` : text.noCharge"
+      :meta-text="errorCode ? text.noCharge : text.cartKept"
+      :primary-label="text.retry"
+      :secondary-label="text.back"
+      @primary="router.push({ path: '/checkout', query: { step: 'review' } })"
+      @secondary="router.push({ path: '/checkout', query: { step: 'payment' } })"
+    />
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-
-const router = useRouter();
-const route = useRoute();
-const { t } = useI18n();
+import CheckoutProgress from '../../checkout/components/CheckoutProgress.vue';
+import StatusResultCard from '../../../components/StatusResultCard.vue';
+import { paymentErrorCode, statusText } from '../../../domain/site/statusStates';
 
 // IMPORTANT: This page must NEVER clear the cart.
 // The backend redirects here when payment is cancelled or fails.
-const errorMessage = computed(() => route.query.error || '');
+const router = useRouter();
+const route = useRoute();
+const { t, locale } = useI18n();
 
-const goCheckout = () => {
-  router.push('/checkout');
-};
-
-const goHome = () => {
-  router.push('/');
-};
+const lang = computed(() => (locale.value === 'en' ? 'en' : 'ar'));
+const text = computed(() => statusText('paymentFailed', lang.value));
+const errorCode = computed(() => paymentErrorCode(route.query));
+const steps = computed(() => [
+  { id: 1, label: t('checkout.step_cart') },
+  { id: 2, label: t('checkout.step_address') },
+  { id: 3, label: t('checkout.step_payment') },
+  { id: 4, label: t('checkout.step_review') },
+  { id: 5, label: t('checkout.step_confirmation') },
+]);
 </script>
 
 <style scoped>
-.payment-failure-page {
-  min-height: 70vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  background: #fdfcfd;
-}
-
-.payment-failure-card {
-  background: #fff;
-  border-radius: 20px;
-  padding: 50px 40px;
-  max-width: 520px;
-  width: 100%;
-  text-align: center;
-  box-shadow: 0 15px 50px rgba(15, 23, 42, 0.06);
-}
-
-/* Same look as the other empty / error states: the icon in the brand colour inside a soft grey circle */
-.failure-icon {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 80px;
-  height: 80px;
-  margin: 0 auto 20px;
-  background: #F1F5F9;
-  border-radius: 9999px;
-  font-size: 40px;
-  line-height: 1;
-  color: var(--color-brand-primary, #000000);
-}
-
-.payment-failure-card h1 {
-  font-size: 1.6rem;
-  color: #111827;
-  margin-bottom: 12px;
-}
-
-.payment-failure-card p {
-  color: #6b7280;
-  line-height: 1.6;
-  margin-bottom: 16px;
-}
-
-.error-detail {
-  font-size: 0.85rem;
-  color: #ef4444;
-  background: #fef2f2;
-  border-radius: 8px;
-  padding: 10px 14px;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin-top: 12px;
-}
-
-.retry-btn {
-  padding: 12px 28px;
-  border-radius: 10px;
-  border: 0;
-  background: var(--color-brand-primary, #000000);
-  color: var(--color-brand-contrast, #ffffff);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.retry-btn:disabled,
-.retry-btn:disabled:hover,
-.retry-btn:disabled:active {
-  background: var(--color-disabled-bg);
-  border-color: var(--color-disabled-bg);
-  color: var(--color-disabled-text);
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.retry-btn:hover {
-  background: var(--color-button-hover);
-}
-
-.retry-btn:active { background: var(--color-button-active); }
-
-.home-btn {
-  padding: 12px 28px;
-  border-radius: 10px;
-  border: 1px solid #e5e7eb;
-  background: #fff;
-  color: #374151;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.home-btn:hover {
-  background: var(--color-button-hover);
-  border-color: var(--color-button-hover);
-  color: var(--color-brand-contrast, #ffffff);
-}
-
-.home-btn:active { background: var(--color-button-active); border-color: var(--color-button-active); }
-
-@media (max-width: 640px) {
-  .payment-failure-page { padding: 24px 12px; }
-  .payment-failure-card { padding: 32px 20px; border-radius: 16px; }
-  .failure-icon { font-size: 36px; margin-bottom: 14px; }
-  .payment-failure-card h1 { font-size: 1.3rem; }
-  .payment-failure-card p { font-size: 14px; }
-  .actions { flex-direction: column; gap: 10px; }
-  .retry-btn, .home-btn { width: 100%; padding: 13px; }
-}
+/* Clears the fixed site header the same way the checkout page does. */
+.payment-failure-page { min-height: 60vh; padding-top: 120px; background: #f8fafc; }
+@media (max-width: 1024px) { .payment-failure-page { padding-top: 24px; } }
 </style>
-

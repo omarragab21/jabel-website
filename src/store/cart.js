@@ -359,7 +359,10 @@ export const cartState = reactive({
     // An order item may cover several lines of one product (one per option
     // choice), so its quantity is consumed line by line.
     this.items = latestPersistedItems.flatMap((item) => {
-      const productKey = String(item.id);
+      const variantKey = item.variant_id !== undefined && item.variant_id !== null ? String(item.variant_id) : null;
+      const productKey = variantKey && purchasedQuantities.has(variantKey)
+        ? variantKey
+        : String(item.id);
       const purchasedQuantity = purchasedQuantities.get(productKey) || 0;
       if (purchasedQuantity <= 0) return [item];
       const lineQuantity = Number(item.quantity) || 0;

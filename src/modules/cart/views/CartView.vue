@@ -151,9 +151,19 @@
             </div>
             <p v-if="cartStore.couponMessage" class="coupon-msg" :class="cartStore.couponMessageType">{{ cartStore.couponMessage }}</p>
             <div v-if="cartStore.appliedCoupon && discountAmount > 0" class="coupon-active-state">
-              <i class="fas fa-check-circle" aria-hidden="true"></i>
-              <span>{{ tr('cart.coupon_active', 'الكوبون مفعل') }}</span>
-              <strong>{{ cartStore.couponCode }}</strong>
+              <div class="coupon-active-info">
+                <i class="fas fa-check-circle" aria-hidden="true"></i>
+                <span>{{ tr('cart.coupon_active', 'الكوبون مفعل') }}</span>
+                <strong>{{ cartStore.couponCode }}</strong>
+              </div>
+              <button
+                type="button"
+                class="btn-remove-coupon"
+                :aria-label="tr('cart.remove_coupon', 'إزالة الكوبون')"
+                @click="cartStore.removeCoupon()"
+              >
+                {{ tr('cart.remove_coupon', 'إزالة') }}
+              </button>
             </div>
           </div>
 
@@ -647,9 +657,13 @@ onMounted(async () => {
 .coupon-active-state {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 8px;
+  padding: 6px 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
   color: #15803d;
   font-size: 12px;
   direction: rtl;
@@ -657,12 +671,37 @@ onMounted(async () => {
 
 .cart-page.is-ltr .coupon-active-state {
   direction: ltr;
-  justify-content: flex-start;
+}
+
+.coupon-active-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .coupon-active-state strong {
   color: #166534;
   font-weight: 700;
+}
+
+.btn-remove-coupon {
+  background: transparent;
+  border: none;
+  color: #dc2626;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.btn-remove-coupon:hover {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 /* summary-rows */
@@ -827,7 +866,8 @@ onMounted(async () => {
 .primary-button:active { background: var(--color-button-active); }
 
 .primary-button:disabled {
-  background: #CBD5E1;
+  /* other_desgin_cases/furniture-cart--item-unavailable */
+  background: #E2E8F0;
   color: #64748B;
   cursor: not-allowed;
   opacity: 1;
@@ -1029,6 +1069,7 @@ onMounted(async () => {
 .qty-selector.is-disabled {
   background: #F8FAFC;
   border-color: #E2E8F0;
+  opacity: 0.3;
 }
 .qty-btn {
   border: none;

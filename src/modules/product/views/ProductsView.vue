@@ -113,7 +113,12 @@
           :toggle-in-stock="toggleInStock"
           :toggle-discount="toggleDiscount"
         />
+        <!-- other_desgin_cases/furniture-network-error: the products could not be loaded at all. -->
+        <div v-if="loadFailed && !loading" class="products-load-error">
+          <LoadErrorState @retry="fetchProducts()" />
+        </div>
         <ProductResultsGrid
+          v-else
           :products="products"
           :loading="loading"
           :data-notice="dataNotice"
@@ -138,6 +143,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { isCancelledRequest } from '../../../config/axios';
 import ProductFiltersSidebar from '../components/ProductFiltersSidebar.vue';
 import ProductResultsGrid from '../components/ProductResultsGrid.vue';
+import LoadErrorState from '../../../components/LoadErrorState.vue';
 import { addProductToCart as addToCartWithOptions } from '../../../store/optionPicker';
 import { useOffers } from '../composables/useOffers';
 import { useLocalized } from '../../../composables/useLocalized';
@@ -162,6 +168,8 @@ useSEO({
 const products = ref([]);
 const categories = ref([]);
 const loading = ref(true);
+// The last load failed (no answer or a server error): the grid shows the retry card instead of «no products».
+const loadFailed = ref(false);
 const categoriesLoading = ref(true);
 const dataNotice = ref('');
 const totalCount = ref(0);
@@ -287,6 +295,7 @@ const fetchProducts = async ({ quiet = false } = {}) => {
   const sequence = ++requestSequence;
   if (!quiet) loading.value = true;
   dataNotice.value = '';
+  loadFailed.value = false;
 
   try {
     const rawSearch = String(route.query.search || route.query.q || route.query.keyword || '').trim();
@@ -331,9 +340,7 @@ const fetchProducts = async ({ quiet = false } = {}) => {
     products.value = [];
     totalCount.value = 0;
     totalPages.value = 1;
-    dataNotice.value = currentLang.value === 'ar'
-      ? 'تعذر تحميل المنتجات. تحقق من الاتصال وحاول مرة أخرى.'
-      : 'Products could not be loaded. Check your connection and try again.';
+    loadFailed.value = true;
   } finally {
     if (sequence === requestSequence) loading.value = false;
   }

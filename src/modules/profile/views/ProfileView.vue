@@ -227,23 +227,26 @@
             <div v-else-if="isEditingProfile" class="section-personal-info edit-mode">
               <h2 class="personal-info-title">{{ t('profile.edit_personal_info') }}</h2>
 
-              <form @submit.prevent="handleUpdateProfile" class="personal-info-edit-form">
+              <!-- other_desgin_cases/furniture-profile--validation-error: a bad field gets a red label, red border and a red message under it. -->
+              <form @submit.prevent="handleUpdateProfile" class="personal-info-edit-form" novalidate>
                 <div class="info-rows">
-                  <div class="info-row-edit">
-                    <label class="info-label">{{ t('profile.full_name') }}</label>
-                    <input type="text" v-model="form.name" class="personal-info-input" required />
+                  <div class="info-row-edit" :class="{ 'has-error': nameError }">
+                    <label class="info-label" for="profile-name">{{ t('profile.full_name') }}</label>
+                    <input id="profile-name" type="text" v-model="form.name" class="personal-info-input" autocomplete="name" :aria-invalid="Boolean(nameError)" />
+                    <span v-if="nameError" class="personal-info-error" data-testid="profile-name-error">{{ nameError }}</span>
                   </div>
 
                   <div class="info-divider"></div>
 
-                  <div class="info-row-edit">
-                    <label class="info-label">{{ t('profile.email') }}</label>
-                    <input type="email" v-model="form.email" class="personal-info-input" dir="ltr" required />
+                  <div class="info-row-edit" :class="{ 'has-error': emailError }">
+                    <label class="info-label" for="profile-email">{{ t('profile.email') }}</label>
+                    <input id="profile-email" type="email" v-model="form.email" class="personal-info-input" dir="ltr" autocomplete="email" :aria-invalid="Boolean(emailError)" />
+                    <span v-if="emailError" class="personal-info-error" data-testid="profile-email-error">{{ emailError }}</span>
                   </div>
 
                   <div class="info-divider"></div>
 
-                  <div class="info-row-edit">
+                  <div class="info-row-edit" :class="{ 'has-error': phoneError }">
                     <label class="info-label">{{ t('profile.mobile') }}</label>
                     <PhoneCountryInput
                       v-model="phoneLocal"
@@ -253,7 +256,7 @@
                       :country-label="t('profile.country')"
                       class="profile-phone-input"
                     />
-                    <span v-if="phoneError" class="personal-info-error">{{ phoneError }}</span>
+                    <span v-if="phoneError" class="personal-info-error" data-testid="profile-phone-error">{{ phoneError }}</span>
                   </div>
                 </div>
 
@@ -1554,6 +1557,12 @@ const displayUserPhone = computed(() => form.phone || authState.user?.phone || a
 const phoneCountry = ref('JO')
 const phoneLocal = ref('')
 const phoneError = ref('')
+const nameError = ref('')
+const emailError = ref('')
+// Fixing a field clears its message.
+watch(() => form.name, () => { nameError.value = '' })
+watch(() => form.email, () => { emailError.value = '' })
+watch(phoneLocal, () => { phoneError.value = '' })
 
 // Split a stored phone ("+9665…", "009665…", "05…") into a country code and the national number
 const splitPhone = (phone, fallbackCountry) => {
@@ -1595,6 +1604,8 @@ const startEditingProfile = () => {
   phoneCountry.value = parts.country
   phoneLocal.value = parts.national
   phoneError.value = ''
+  nameError.value = ''
+  emailError.value = ''
   showPasswordForm.value = false
   isEditingProfile.value = true
 }
@@ -1659,8 +1670,13 @@ const handleSavePassword = async () => {
 }
 
 const handleUpdateProfile = async () => {
-  phoneError.value = validatePhoneByCountry(phoneLocal.value, phoneCountry.value, 'ar') || ''
-  if (phoneError.value) return
+  const ar = locale.value !== 'en'
+  const name = String(form.name || '').trim()
+  const email = String(form.email || '').trim()
+  nameError.value = name.length >= 2 ? '' : (ar ? 'يرجى إدخال الاسم الكامل' : 'Please enter your full name')
+  emailError.value = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? '' : (ar ? 'يرجى إدخال بريد إلكتروني صحيح' : 'Please enter a valid email address')
+  phoneError.value = validatePhoneByCountry(phoneLocal.value, phoneCountry.value, ar ? 'ar' : 'en') || ''
+  if (nameError.value || emailError.value || phoneError.value) return
   form.phone = joinPhone(phoneCountry.value, phoneLocal.value)
   await updateProfile()
   isEditingProfile.value = false
@@ -6027,6 +6043,11 @@ html[dir="ltr"] .country-readonly-input {
   --phone-color: #000000;
   max-width: 480px;
 }
+
+.info-row-edit.has-error .info-label { color: #E53333; }
+.info-row-edit.has-error .personal-info-input,
+.info-row-edit.has-error .personal-info-input:focus { border-color: #E53333; }
+.info-row-edit.has-error .profile-phone-input { --phone-border: #E53333; }
 
 .personal-info-error {
   font-family: 'IBM Plex Sans Arabic', sans-serif;

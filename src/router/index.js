@@ -40,6 +40,11 @@ const routes = [
       { path: 'page/returns-policy', name: 'PageReturnsPolicy', component: () => import('../modules/legal/views/InfoPageView.vue'), meta: { legalPage: 'returns' } },
       { path: 'faq', name: 'Faq', component: () => import('../modules/legal/views/InfoPageView.vue'), meta: { legalPage: 'faq' } },
       { path: 'page/faq', name: 'PageFaq', component: () => import('../modules/legal/views/InfoPageView.vue'), meta: { legalPage: 'faq' } },
+      // المدونة (written in the dashboard). Must stay above the ':slug' catch-all below.
+      // HIDDEN for now (المدونة): no route, so /blog and /blog/<post> open the not-found page. The module is kept;
+      // uncomment these two lines and the footer link in WebsiteLayout.vue to bring it back.
+      // { path: 'blog', name: 'Blog', component: () => import('../modules/blog/views/BlogListView.vue') },
+      // { path: 'blog/:slug', name: 'BlogPost', component: () => import('../modules/blog/views/BlogPostView.vue') },
       { path: 'page/:id', name: 'Page', component: () => import('../modules/dynamic/views/DynamicPageView.vue') },
       { path: ':slug', name: 'DynamicPage', component: () => import('../modules/dynamic/views/DynamicPageView.vue') },
       { path: 'admin', name: 'WebsiteAdminBlocked', component: NotFoundView },

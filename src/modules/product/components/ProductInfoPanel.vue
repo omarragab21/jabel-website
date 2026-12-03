@@ -111,8 +111,9 @@
                 :disabled="!isProductInStock"
                 @click="handleAddToCart"
               >
-                <span class="bag-icon-box"><span class="bag-icon-inset"><img :src="bagIcon" alt="" class="bag-svg" /></span></span>
-                <span>{{ isProductInStock ? (locale === 'ar' ? 'أضف إلى السلة' : 'Add to Cart') : (locale === 'ar' ? 'غير متوفر' : 'Out of Stock') }}</span>
+                <!-- other_desgin_cases/pharmacy-product-detail--out-of-stock: grey button, no bag, «غير متوفر حالياً». -->
+                <span v-if="isProductInStock" class="bag-icon-box"><span class="bag-icon-inset"><img :src="bagIcon" alt="" class="bag-svg" /></span></span>
+                <span data-testid="add-to-cart-label">{{ isProductInStock ? (locale === 'ar' ? 'أضف إلى السلة' : 'Add to Cart') : (locale === 'ar' ? 'غير متوفر حالياً' : 'Currently unavailable') }}</span>
               </button>
             </div>
 

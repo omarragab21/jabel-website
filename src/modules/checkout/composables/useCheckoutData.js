@@ -117,24 +117,34 @@ export function useCheckoutData({
     }
   };
 
-  const fetchSettings = async () => {
-    try {
-      // VAT and shipping decide the total: always the current values, never the cache.
-      const response = await settingsService.getSettings({ retries: 1, cache: false });
-      const siteSettings = settingsToObject(response);
-      const threshold = firstSetting(siteSettings, 'free_delivery_threshold');
-      const shipping = firstSetting(siteSettings, 'default_shipping_cost', 'shipping_cost');
-      const vat = firstSetting(siteSettings, 'vat_percentage', 'tax_rate');
-      const defaultCityRate = firstSetting(siteSettings, 'default_city_shipping_rate');
+  const applySiteSettings = (rawSettings) => {
+    if (!rawSettings) return;
+    const siteSettings = settingsToObject(rawSettings);
+    const threshold = firstSetting(siteSettings, 'free_delivery_threshold');
+    const shipping = firstSetting(siteSettings, 'default_shipping_cost', 'shipping_cost');
+    const vat = firstSetting(siteSettings, 'vat_percentage', 'tax_rate');
+    const defaultCityRate = firstSetting(siteSettings, 'default_city_shipping_rate');
 
-      settings.value.enable_city_shipping = booleanSetting(firstSetting(siteSettings, 'enable_city_shipping'));
-      settings.value.use_city_specific_rates = booleanSetting(firstSetting(siteSettings, 'use_city_specific_rates'));
-      settings.value.default_city_shipping_rate = numericSetting(defaultCityRate, 0);
-      if (threshold !== undefined) freeDeliveryThreshold.value = numericSetting(threshold, freeDeliveryThreshold.value);
-      if (shipping !== undefined) shippingCost.value = numericSetting(shipping, shippingCost.value);
-      if (vat !== undefined) taxRate.value = vatPercentage(vat, taxRate.value);
+    settings.value.enable_city_shipping = booleanSetting(firstSetting(siteSettings, 'enable_city_shipping'));
+    settings.value.use_city_specific_rates = booleanSetting(firstSetting(siteSettings, 'use_city_specific_rates'));
+    settings.value.default_city_shipping_rate = numericSetting(defaultCityRate, 0);
+    if (threshold !== undefined) freeDeliveryThreshold.value = numericSetting(threshold, freeDeliveryThreshold.value);
+    if (shipping !== undefined) shippingCost.value = numericSetting(shipping, shippingCost.value);
+    if (vat !== undefined) taxRate.value = vatPercentage(vat, taxRate.value);
+  };
+
+  const fetchSettings = async () => {
+    // Seed immediately from any fresh cached settings so first paint matches /cart
+    // instead of waiting on the network or showing stale store defaults.
+    const cached = settingsService.peekSettings();
+    if (cached) applySiteSettings(cached);
+
+    try {
+      // VAT and shipping decide the total: always fetch the current values with a generous timeout.
+      const response = await settingsService.getSettings({ retries: 1, cache: false, timeout: 10000 });
+      applySiteSettings(response);
     } catch (error) {
-      // Keep the store defaults when the public settings endpoint is unavailable.
+      // Keep the seeded/store settings when the public settings endpoint is unavailable.
       console.warn('Checkout settings unavailable; using checkout defaults', error?.message);
     }
   };

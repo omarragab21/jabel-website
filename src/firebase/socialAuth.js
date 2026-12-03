@@ -22,6 +22,20 @@ const firebaseAuth = () => getAuth(getApps()[0] || initializeApp(config()));
 export const isSocialAuthCancelled = (error) =>
   ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'].includes(error?.code);
 
+/**
+ * The message (auth.* key) for a Firebase sign-in failure the visitor can act on; null for anything else (the generic
+ * message is shown). `auth/unauthorized-domain` means this site's domain is missing from the Firebase project's
+ * authorised domains (Firebase console > Authentication > Settings).
+ */
+export const socialAuthErrorKey = (error) => ({
+  'auth/popup-blocked': 'social_popup_blocked',
+  'auth/unauthorized-domain': 'social_domain',
+  'auth/operation-not-allowed': 'social_unavailable',
+  'auth/network-request-failed': 'social_network',
+  'auth/web-storage-unsupported': 'social_storage',
+  'auth/account-exists-with-different-credential': 'social_other_provider',
+})[error?.code] || null;
+
 /** The readable part of a JWT (claims), or null when it is not one. */
 export const decodeJwtPayload = (token) => {
   try {

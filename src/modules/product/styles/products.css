@@ -499,6 +499,9 @@
     align-items: center;
   }
 }
+/* The products could not be loaded: the retry card takes the place of the grid. */
+.products-load-error { flex: 1; min-width: 0; }
+
 
 /* Category page: on a category with a colour (set in the dashboard), only the page background changes to
    that colour; the layout stays as it is. Text sitting straight on the background switches to the colour with
@@ -518,3 +521,4 @@
 .products-page.has-category-color .crumb-link:hover { opacity: 1; text-decoration: underline; }
 .products-page.has-category-color .crumb-arrow-svg path { fill: currentColor; }
 .products-page.has-category-color .crumb-separator { color: var(--category-on-color); }
+

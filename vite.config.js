@@ -29,6 +29,17 @@ const seoHeadFromSettings = () => ({
 
 export default defineConfig({
   plugins: [vue(), seoHeadFromSettings()],
+  resolve: {
+    alias: [
+      // One HTML-to-canvas library in the build (QA 2026-12-02: html2canvas and html2canvas-pro were both shipped,
+      // ~400 KB). The invoice uses html2canvas-pro; jsPDF's own on-demand import("html2canvas") gets the same copy.
+      { find: /^html2canvas$/, replacement: 'html2canvas-pro' },
+      // jsPDF's SVG support (canvg) is never used: see src/vendor/canvgStub.js.
+      { find: /^canvg$/, replacement: path.resolve(projectRoot, 'src/vendor/canvgStub.js') },
+    ],
+    // jsPDF bundles its own older DOMPurify; use the app's single copy.
+    dedupe: ['dompurify'],
+  },
   server: {
     port: 5173,
     cors: true,

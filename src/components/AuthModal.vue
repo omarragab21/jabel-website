@@ -1,7 +1,7 @@
 <template>
   <transition name="modal-fade">
     <div v-if="isOpen" class="auth-modal-overlay" @click.self="closeModal">
-      <div class="auth-modal-content" :class="{ 'success-modal-shell': resetSuccess }" :dir="currentDir">
+      <div class="auth-modal-content" :class="{ 'success-modal-shell': resetSuccess }" :dir="currentDir" role="dialog" aria-modal="true" :aria-label="t('auth.welcome')" data-testid="auth-modal">
         <template v-if="resetSuccess">
           <section class="reset-success-state" role="status" aria-live="polite">
             <div class="checkmark-circle" aria-hidden="true">
@@ -34,14 +34,20 @@
 
         <div v-if="currentTab !== 'forgot-password'" class="tabs">
           <button 
-            class="tab-btn" 
+            type="button"
+            class="tab-btn"
+            data-testid="auth-tab-login"
+            :aria-pressed="currentTab === 'login'"
             :class="{ active: currentTab === 'login' }"
             @click="currentTab = 'login'; clearMessages()"
           >
             {{ t('auth.login') }}
           </button>
           <button 
-            class="tab-btn" 
+            type="button"
+            class="tab-btn"
+            data-testid="auth-tab-register"
+            :aria-pressed="currentTab === 'register'"
             :class="{ active: currentTab === 'register' }"
             @click="currentTab = 'register'; clearMessages()"
           >
@@ -182,7 +188,7 @@
         </form>
 
         <!-- Forgot Password Form -->
-        <form v-else-if="currentTab === 'forgot-password'" @submit.prevent="handleForgotPassword" class="auth-form" :dir="currentDir">
+        <form v-else-if="currentTab === 'forgot-password'" @submit.prevent="handleForgotPassword" class="auth-form" :dir="currentDir" novalidate>
           <div class="forgot-password-header">
             <h2>{{ t('auth.forgot_title') }}</h2>
             <p>{{ t('auth.forgot_subtitle') }}</p>
@@ -190,13 +196,14 @@
           <div class="form-group">
             <label>{{ t('auth.email') }}</label>
             <div class="input-wrapper">
-              <input type="email" v-model="forgotPasswordForm.email" :placeholder="t('auth.email_placeholder')" required />
+              <input type="email" v-model="forgotPasswordForm.email" :placeholder="t('auth.email_placeholder')" autocomplete="email" :aria-invalid="Boolean(errors.forgotEmail)" />
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="input-icon"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
             </div>
             <span v-if="errors.forgotEmail" class="inline-error-msg">{{ errors.forgotEmail }}</span>
           </div>
 
-          <button type="submit" class="submit-btn" :disabled="loading">
+          <!-- other_desgin_cases/furniture-auth-forgot-password--validation-error: the send button stays grey until the email is fixed. -->
+          <button type="submit" class="submit-btn" :disabled="loading || Boolean(errors.forgotEmail)" data-testid="forgot-submit">
             {{ loading ? t('auth.loading') : t('auth.send_reset_link') }}
           </button>
 
@@ -212,7 +219,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import PasswordEyeIcon from './PasswordEyeIcon.vue'
@@ -237,7 +244,7 @@ defineProps({
 })
 
 const isOpen = ref(false)
-const currentTab = ref('register')
+const currentTab = ref('login')
 const loading = computed(() => authState.loading)
 const globalError = ref('')
 const globalSuccess = ref('')
@@ -274,6 +281,9 @@ const errors = reactive({
   password: '',
   forgotEmail: ''
 })
+
+// Editing the email clears its error, which also re-enables the send button.
+watch(() => forgotPasswordForm.email, () => { errors.forgotEmail = '' })
 
 const clearMessages = () => {
   globalError.value = ''
@@ -366,22 +376,49 @@ const validateForgotPasswordForm = () => {
   return isValid;
 }
 
-const openModal = () => {
+// The modal opens on the login tab (QA 2026-12-02: ?openAuth=true opened the register tab). A caller may ask for
+// the register tab explicitly: openModal({ tab: 'register' }).
+const DEFAULT_TAB = 'login'
+const OPENABLE_TABS = ['login', 'register']
+
+// Escape closes the modal, like the close button and a click outside it.
+const onKeydown = (event) => {
+  if (event.key === 'Escape' && isOpen.value) {
+    event.preventDefault()
+    closeModal()
+  }
+}
+
+// Firebase is fetched when the window opens (not on the click): browsers, Safari first, block a sign-in pop-up that
+// opens after waiting for a download, so the click must reach signInWithPopup at once.
+let socialModule = null
+const preloadSocial = () => {
+  if (socialModule) return Promise.resolve(socialModule)
+  return import('../firebase/socialAuth').then((module) => { socialModule = module; return module }).catch(() => null)
+}
+
+const openModal = (options = {}) => {
   isOpen.value = true
-  currentTab.value = 'register'
+  preloadSocial()
+  currentTab.value = OPENABLE_TABS.includes(options?.tab) ? options.tab : DEFAULT_TAB
   resetSuccess.value = false
   rememberMe.value = typeof localStorage !== 'undefined' && localStorage.getItem('c_remember') === 'true'
-  document.body.style.overflow = 'hidden' 
+  document.body.style.overflow = 'hidden'
   clearMessages()
+  document.removeEventListener('keydown', onKeydown)
+  document.addEventListener('keydown', onKeydown)
 }
 
 const closeModal = () => {
   isOpen.value = false
-  currentTab.value = 'register'
+  currentTab.value = DEFAULT_TAB
   resetSuccess.value = false
   document.body.style.overflow = ''
+  document.removeEventListener('keydown', onKeydown)
   emit('close')
 }
+
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
 const getPostAuthRedirect = () => {
   const redirect = route.query.redirect
@@ -502,8 +539,8 @@ const handleSocial = async (provider) => {
   socialBusy.value = true
   let social = null
   try {
-    // Firebase is loaded only when a visitor actually taps Google or Apple (keeps the first page load light).
-    social = await import('../firebase/socialAuth')
+    // Normally already loaded when the window opened (see preloadSocial); awaiting only when that is still running.
+    social = socialModule || await import('../firebase/socialAuth')
     if (!social.isSocialAuthConfigured()) {
       globalError.value = t('auth.social_unavailable')
       return
@@ -517,10 +554,14 @@ const handleSocial = async (provider) => {
   } catch (error) {
     if (social?.isSocialAuthCancelled(error)) return
     logUnexpectedAuthError(error)
+    const firebaseKey = social?.socialAuthErrorKey(error)
+    if (firebaseKey === 'social_domain') console.error(`Add ${window.location.hostname} to the Firebase authorised domains (Authentication > Settings).`)
     // 404 = the server has no Google/Apple sign-in route yet
-    globalError.value = error?.response?.status === 404
-      ? t('auth.social_unavailable')
-      : getServerErrorMessage(error, t('auth.social_error'))
+    globalError.value = firebaseKey
+      ? t(`auth.${firebaseKey}`)
+      : error?.response?.status === 404
+        ? t('auth.social_unavailable')
+        : getServerErrorMessage(error, t('auth.social_error'))
   } finally {
     socialBusy.value = false
   }
@@ -951,12 +992,19 @@ defineExpose({
 }
 
 
+/* other_desgin_cases/furniture-auth-*--validation-error: red label, red border, 12/18 red message. */
+.form-group:has(.inline-error-msg) > label { color: #e53333; }
+.form-group:has(.inline-error-msg) .input-wrapper input,
+.input-wrapper input[aria-invalid="true"] { border-color: #e53333; }
+.form-group:has(.inline-error-msg) .input-wrapper input:focus { border-color: #e53333; box-shadow: 0 0 0 2px rgba(229, 51, 51, 0.12); }
+
 .inline-error-msg {
-  color: #dc2626;
-  font-size: 11px;
-  margin-top: 4px;
+  color: #e53333;
+  font-size: 12px;
+  line-height: 18px;
+  margin-top: 8px;
   display: block;
-  font-weight: 700;
+  font-weight: 400;
   text-align: right;
 }
 
@@ -1032,7 +1080,8 @@ defineExpose({
 .submit-btn:active { background: var(--color-button-active); }
 
 .submit-btn:disabled {
-  background: #9ca3af;
+  background: #e2e8f0;
+  color: #94a3b8;
   cursor: not-allowed;
 }
 

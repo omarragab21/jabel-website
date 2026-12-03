@@ -44,6 +44,10 @@
     <ProductDetailSkeleton v-if="loading" />
 
     <!-- 2. Product Main Section -->
+    <!-- other_desgin_cases/furniture-network-error: the product could not be loaded (not a missing product). -->
+    <div v-else-if="!product && loadFailed" class="container product-load-error">
+      <LoadErrorState @retry="fetchProduct(route.params.id)" />
+    </div>
     <NotFoundView v-else-if="!product" />
 
     <div v-else class="product-main-section">
@@ -192,8 +196,11 @@ import ProductTabs from '../components/ProductTabs.vue';
 import ProductCard from '../components/ProductCard.vue';
 import ProductLightbox from '../components/ProductLightbox.vue';
 import ProductShareModal from '../components/ProductShareModal.vue';
+import LoadErrorState from '../../../components/LoadErrorState.vue';
+import { useRoute } from 'vue-router';
 import ProductReviewModal from '../components/ProductReviewModal.vue';
-const { t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantImages, selectVariantById, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick } = useProductDetail();
+const route = useRoute();
+const { t, locale, parentCategory, product, relatedProducts, loading, loadFailed, fetchProduct, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantImages, selectVariantById, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick } = useProductDetail();
 
 // «Select» in the product images popup: choose that variant and bring the customer back up to the price and cart button.
 const onSelectVariant = (variantId) => {

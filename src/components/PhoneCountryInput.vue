@@ -73,7 +73,7 @@ const activeCountry = computed(() => findCountryByCode(props.country));
 }
 
 .phone-input-wrapper.has-error {
-  border-color: #dc2626;
+  border-color: #e53333;
 }
 
 .country-selector-box {

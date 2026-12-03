@@ -91,7 +91,7 @@
       ]
     },
     {
-      "source": "/(brand|images|catalog_images|local-assets|extracted_design|whyicons)/(.*)",
+      "source": "/(brand|images)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

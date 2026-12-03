@@ -19,7 +19,21 @@ export const useCartStore = defineStore('cartFeature', () => {
   const appliedCoupon = ref(null);
   const discountAmount = ref(0);
 
-  const removeItem = (identifier) => legacyCartState.removeFromCart(identifier);
+  const removeCoupon = () => {
+    appliedCoupon.value = null;
+    discountAmount.value = 0;
+    couponCode.value = '';
+    couponMessage.value = '';
+    couponMessageType.value = '';
+    clearActiveCoupon();
+  };
+
+  const removeItem = (identifier) => {
+    legacyCartState.removeFromCart(identifier);
+    if (legacyCartState.items.length === 0) {
+      removeCoupon();
+    }
+  };
   const updateQuantity = (identifier, quantity) => legacyCartState.updateQuantity(identifier, quantity);
 
   const applyCoupon = async ({ code = couponCode.value, subtotal = 0, translate }) => {
@@ -37,7 +51,7 @@ export const useCartStore = defineStore('cartFeature', () => {
       const discount = Number(response.discount);
       const hasAppliedDiscount = Number.isFinite(discount) && discount > 0;
       if ((response.success || response.valid || response.status === 'success') && hasAppliedDiscount) {
-        appliedCoupon.value = response.data || { code: normalizedCode };
+        appliedCoupon.value = { ...(response.data || {}), code: response.data?.code || normalizedCode };
         discountAmount.value = discount;
         saveActiveCoupon({ code: normalizedCode, coupon: appliedCoupon.value, discount });
         couponMessage.value = response.message || fallback('cart.coupon_applied_success', 'تم تطبيق الكوبون بنجاح');
@@ -83,6 +97,7 @@ export const useCartStore = defineStore('cartFeature', () => {
     removeItem,
     updateQuantity,
     applyCoupon,
+    removeCoupon,
     restoreCoupon,
     initialize,
   };

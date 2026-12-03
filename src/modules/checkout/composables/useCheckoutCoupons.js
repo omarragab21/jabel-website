@@ -47,11 +47,17 @@ export function useCheckoutCoupons({
         (response.data && !response.error && response.valid !== false && response.success !== false);
 
       if (isValid) {
-        const coupon = response.data || response.coupon || { code: codeClean };
+        const rawCoupon = response.data || response.coupon || {};
+        const coupon = { ...rawCoupon, code: rawCoupon.code || codeClean };
         appliedCoupon.value = coupon;
 
-        const responseDiscount = [response.discount, response.discount_amount, response.amount]
-          .find((value) => value !== undefined && value !== null && value !== '');
+        const responseDiscount = [
+          response.discount,
+          response.discount_amount,
+          response.amount,
+          rawCoupon.discount_amount,
+          rawCoupon.discount,
+        ].find((value) => value !== undefined && value !== null && value !== '');
         let calculatedDiscount = parseFloat(responseDiscount);
         if (!Number.isFinite(calculatedDiscount) && coupon.value) {
           if (coupon.type === 'percentage') {
@@ -112,7 +118,21 @@ export function useCheckoutCoupons({
   const restoreCoupon = async () => {
     const savedCoupon = readActiveCoupon();
     if (!savedCoupon?.code) return false;
-    couponCode.value = savedCoupon.code;
+    const savedCode = String(savedCoupon.code).trim();
+    if (!savedCode) return false;
+
+    // Immediately hydrate the saved coupon so checkout steps reflect the applied
+    // discount without waiting on the validation round-trip, then re-validate live.
+    couponCode.value = savedCode;
+    appliedCoupon.value = { ...(savedCoupon.coupon || {}), code: savedCode };
+    const hydratedDiscount = roundMoney(Math.min(
+      subtotalWithDiscount.value,
+      Math.max(0, Number(savedCoupon.discount) || 0)
+    ));
+    if (hydratedDiscount > 0) {
+      discountAmount.value = hydratedDiscount;
+    }
+
     await applyCoupon();
     return discountAmount.value > 0;
   };

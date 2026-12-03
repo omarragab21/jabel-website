@@ -18,6 +18,7 @@ import { useProductContent } from './useProductContent';
 import { useProductVisuals } from './useProductVisuals';
 import riyalIcon from '../../../assets/riyal.svg';
 import { formatPrice } from '../../../utils/price';
+import { isLoadFailure } from '../../../domain/site/statusStates';
 import {
   applyVariant,
   buildVariantModel,
@@ -50,6 +51,8 @@ const product = computed({
 });
 const relatedProducts = ref([]);
 const loading = ref(true);
+// The last load failed without an answer (or with a server error), unlike a product that does not exist (404).
+const loadFailed = ref(false);
 let productController = null;
 let productRequestSequence = 0;
 const currentImageIndex = ref(0);
@@ -351,6 +354,7 @@ const fetchProduct = async (id, { quiet = false } = {}) => {
   const sequence = ++productRequestSequence;
   if (!quiet) {
     loading.value = true;
+    loadFailed.value = false;
     currentImageIndex.value = 0;
   }
   try {
@@ -396,6 +400,7 @@ const fetchProduct = async (id, { quiet = false } = {}) => {
     console.error('Failed to fetch product:', err);
     product.value = null;
     relatedProducts.value = [];
+    loadFailed.value = isLoadFailure(err);
   } finally {
     if (sequence === productRequestSequence) loading.value = false;
   }
@@ -513,6 +518,6 @@ onUnmounted(() => {
   // Related products: options are chosen in the dialog, like any other product card.
   const addToCart = (productToAdd) => addProductToCart(productToAdd);
   return {
-    t, locale, parentCategory, product, relatedProducts, loading, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantModel, selectedVariant, variantImages, selectVariantById, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick
+    t, locale, parentCategory, product, relatedProducts, loading, loadFailed, fetchProduct, localized, localizedValue, allImages, currentImageIndex, handleImageError, openLightbox, showLightbox, lightboxIndex, closeLightbox, nextLightbox, prevLightbox, showShareModal, linkCopied, shareTo, copyLink, user, reviewForm, isSubmittingReview, reviewMessage, reviewStatus, openLoginModal, submitReview, showAddReviewModal, canReview, tabOptions, activeTab, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, installationItems, shippingItems, colorOptions, selectedColorName, isLightColor, selectableAttributes, selectedAttributes, optionGroups, optionSelection, selectOption, isOptionInStock, variantModel, selectedVariant, variantImages, selectVariantById, isProductInStock, selectColor, selectAttribute, quantity, handleAddToCart, addToCart, goToProduct, dynamicOverviewTitle, dynamicOverviewDesc, dynamicOverviewFeatures, specRows, isColorSpec, getSpecColorsList, getRatingPercentage, displayReviews, formatDate, handleAddReviewClick
   };
 }
