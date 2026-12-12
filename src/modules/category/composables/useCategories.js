@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { useLocalized } from '../../../composables/useLocalized';
 import { categoryService } from '../services/categoryService';
+import { productCountText } from '../../../utils/productCount';
 
 export function useCategories() {
   const { currentLang, localized } = useLocalized();
@@ -20,7 +21,7 @@ export function useCategories() {
       return {
         id: cat.id,
         name,
-        countText: isAr ? `${cat.products_count ?? 0} منتجات` : `${cat.products_count ?? 0} Products`,
+        countText: productCountText(cat.products_count, currentLang.value),
         image: cat.image || '',
         link: `/products?category_id=${cat.id}`,
       };

@@ -229,7 +229,7 @@ import { buildSocialLoginPayload } from '../utils/socialLoginPayload'
 import { authActions, authState } from '../store/auth'
 import api from '../config/axios'
 import { validatePhoneByCountry } from '../data/countries'
-import { apiErrorText } from '../utils/apiMessages'
+import { apiErrorText, readableMessage } from '../utils/apiMessages'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -462,11 +462,11 @@ const cleanAuthQuery = () => {
 const getServerErrorMessage = (error, fallback) => {
   const response = error?.response?.data
   const fieldError = response?.errors && Object.values(response.errors).flat()[0]
-  if (fieldError) return apiErrorText(error, locale.value) || fieldError
+  if (fieldError) return apiErrorText(error, locale.value) || fallback
   if (error?.response?.status === 401 || error?.response?.status === 422) {
     return fallback
   }
-  return response?.message || fallback
+  return readableMessage(response?.message, locale.value, fallback)
 }
 
 const logUnexpectedAuthError = (error) => {
@@ -487,7 +487,7 @@ const handleForgotPassword = async () => {
     forgotPasswordForm.email = ''
   } catch (error) {
     logUnexpectedAuthError(error)
-    globalError.value = error.response?.data?.message || t('auth.reset_error')
+    globalError.value = readableMessage(error.response?.data?.message, locale.value, t('auth.reset_error'))
   }
 }
 

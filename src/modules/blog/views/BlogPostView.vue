@@ -20,13 +20,12 @@
         <span>{{ isRtl ? `${post.minutes} د قراءة` : `${post.minutes} min read` }}</span>
       </div>
       <div v-if="post.cover_image" class="blog-post-cover">
-        <img :src="post.cover_image" :alt="post.title" />
+        <img :src="post.cover_image" :alt="post.cover_alt || post.title" />
       </div>
 
-      <p v-if="post.fallback" class="blog-fallback">{{ isRtl ? 'هذا المقال متاح بالإنجليزية فقط.' : 'This article is available in Arabic only.' }}</p>
       <!-- The body is the HTML written in the dashboard, cleaned again here (allowlist) before it is rendered. -->
       <!-- eslint-disable-next-line vue/no-v-html -->
-      <div class="blog-content" :dir="post.contentLang === 'ar' ? 'rtl' : 'ltr'" :lang="post.contentLang" data-testid="blog-content" v-html="safeHtml"></div>
+      <div class="blog-content" dir="auto" data-testid="blog-content" v-html="safeHtml"></div>
 
       <section v-if="related.length" class="blog-related">
         <h2>{{ isRtl ? 'مقالات أخرى' : 'More articles' }}</h2>
@@ -49,8 +48,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useLocalized } from '../../../composables/useLocalized';
 import { useSEO } from '../../../composables/useSEO';
-import { loadBlogPosts, onBlogUpdated, peekBlogPosts } from '../../../services/blogService';
-import { formatPostDate, localizePost } from '../../../domain/blog/blogPost';
+import { loadBlogPost, loadBlogPosts, onBlogUpdated } from '../../../services/blogService';
+import { formatPostDate } from '../../../domain/blog/blogPost';
 import { cleanBlogHtml } from '../../../domain/blog/blogHtml';
 import '../blog.css';
 
@@ -58,18 +57,15 @@ const route = useRoute();
 const { currentLang } = useLocalized();
 const isRtl = computed(() => currentLang.value !== 'en');
 
-const cached = peekBlogPosts();
-const all = ref(cached || []);
-const ready = ref(Boolean(cached));
+const post = ref(null);
+const related = ref([]);
+const ready = ref(false);
 const slug = computed(() => String(route.params.slug || ''));
-const raw = computed(() => all.value.find((item) => item.slug === slug.value) || null);
-const post = computed(() => (raw.value ? localizePost(raw.value, currentLang.value) : null));
 const safeHtml = computed(() => cleanBlogHtml(post.value?.content || ''));
-const related = computed(() => all.value.filter((item) => item.slug !== slug.value).slice(0, 3).map((item) => localizePost(item, currentLang.value)));
 
 useSEO({
-  get title() { return post.value?.title || (isRtl.value ? 'المدونة' : 'Blog'); },
-  get description() { return post.value?.excerpt || ''; },
+  get title() { return post.value?.meta_title || post.value?.title || (isRtl.value ? 'المدونة' : 'Blog'); },
+  get description() { return post.value?.meta_description || post.value?.excerpt || ''; },
   get image() { return post.value?.cover_image || undefined; },
   get schema() {
     if (!post.value) return undefined;
@@ -80,21 +76,44 @@ useSEO({
       description: post.value.excerpt,
       image: post.value.cover_image || undefined,
       datePublished: post.value.published_at || undefined,
-      inLanguage: post.value.contentLang,
+      inLanguage: currentLang.value,
     };
   },
 });
 
-const load = async () => {
+// Other articles: from the same category when it has any, otherwise the newest.
+const loadRelated = async (current) => {
   try {
-    all.value = await loadBlogPosts();
-  } catch (error) {
-    console.warn('Blog post could not be loaded:', error?.message);
-  } finally {
-    ready.value = true;
+    const others = async (categoryId) => (await loadBlogPosts({ categoryId, perPage: 4 })).posts.filter((item) => item.id !== current.id);
+    let list = current.category ? await others(current.category.id) : [];
+    if (!list.length) list = await others('');
+    if (post.value?.id === current.id) related.value = list.slice(0, 3);
+  } catch {
+    related.value = [];
   }
 };
-watch(slug, () => { window.scrollTo?.({ top: 0 }); }, { flush: 'post' });
+
+const load = async () => {
+  const wanted = slug.value;
+  try {
+    const found = await loadBlogPost(wanted);
+    if (wanted !== slug.value) return;
+    post.value = found;
+    if (found) loadRelated(found);
+  } catch (error) {
+    if (wanted === slug.value) post.value = null;
+    console.warn('Blog post could not be loaded:', error?.message);
+  } finally {
+    if (wanted === slug.value) ready.value = true;
+  }
+};
+watch(slug, () => {
+  if (!route.path.startsWith('/blog/')) return;
+  ready.value = false;
+  related.value = [];
+  window.scrollTo?.({ top: 0 });
+  load();
+});
 load();
 // An edit saved a moment ago shows up as soon as the background refresh brings it.
 onBeforeUnmount(onBlogUpdated(load));

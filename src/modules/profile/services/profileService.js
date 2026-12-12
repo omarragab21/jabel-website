@@ -47,6 +47,9 @@ const toProfilePayload = (profile = {}) => {
     phone_number: firstValue(profile.phone_number, profile.phone),
   };
   if (firstValue(profile.email)) payload.email = profile.email;
+  // The key the API stores is `birth_date`, as "YYYY-MM-DD" (the mobile app sends the same).
+  const birthDay = /^(\d{4}-\d{2}-\d{2})/.exec(String(firstValue(profile.birth_date, profile.birthDate) || ''));
+  if (birthDay) payload.birth_date = birthDay[1];
   return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined && value !== null));
 };
 

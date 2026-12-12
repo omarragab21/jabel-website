@@ -51,5 +51,14 @@ export const apiErrorText = (error, lang) => {
       if (known) return known;
     }
   }
+  // An English sentence nobody translated is not shown on an Arabic page: the caller's Arabic text is.
+  if (lang === 'ar') return candidates.find((text) => /[\u0600-\u06FF]/.test(text)) || '';
   return candidates[0] || '';
+};
+
+/** A message from the API in the page's language, or `fallback` when the page is Arabic and it is not. */
+export const readableMessage = (message, lang, fallback) => {
+  const text = localizeApiMessage(message, lang);
+  if (typeof text !== 'string' || !text.trim()) return fallback;
+  return lang === 'ar' && !/[\u0600-\u06FF]/.test(text) ? fallback : text;
 };

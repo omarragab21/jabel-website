@@ -12,6 +12,6 @@ export const cartService = {
   },
 
   validateCoupon(code, subtotal) {
-    return couponService.validate(code, subtotal);
+    return couponService.validate(code, subtotal, legacyCartState.items);
   },
 };

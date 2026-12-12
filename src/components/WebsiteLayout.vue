@@ -191,8 +191,9 @@
         <div class="news-bar-track">
           <ul v-for="n in 2" :key="n" class="news-bar-list" :aria-hidden="n === 2 ? 'true' : null">
             <li v-for="(item, i) in newsItems" :key="i">
-              <!-- A news line with a link opens it in a new tab; one without a link is plain text (not clickable). -->
-              <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer" class="news-bar-link" :tabindex="n === 2 ? -1 : null" data-testid="news-bar-link">{{ item.text }}</a>
+              <!-- A link to a page of the store opens here; any other opens in a new tab; no link is plain text. -->
+              <router-link v-if="item.link && !resolveLink(item.link).external" :to="resolveLink(item.link).href" class="news-bar-link" :tabindex="n === 2 ? -1 : null" data-testid="news-bar-link">{{ item.text }}</router-link>
+              <a v-else-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer" class="news-bar-link" :tabindex="n === 2 ? -1 : null" data-testid="news-bar-link">{{ item.text }}</a>
               <span v-else class="news-bar-text" data-testid="news-bar-text">{{ item.text }}</span>
             </li>
           </ul>
@@ -231,7 +232,7 @@
           <div class="footer-col footer-col-store">
             <h4 class="footer-title">{{ currentLang === 'ar' ? 'المتجر' : 'Store' }}</h4>
             <ul class="footer-links">
-              <li><router-link to="/products">{{ currentLang === 'ar' ? 'جميع الأجهزة' : 'All Appliances' }}</router-link></li>
+              <li><router-link to="/products">{{ currentLang === 'ar' ? 'جميع المنتجات' : 'All Products' }}</router-link></li>
               <li v-for="category in footerCategories" :key="category.id" data-testid="footer-category">
                 <router-link :to="`/products?category_id=${category.id}`">{{ category.label }}</router-link>
               </li>
@@ -265,8 +266,7 @@
               <li><router-link to="/page/terms">{{ currentLang === 'ar' ? 'الشروط والأحكام' : 'Terms & Conditions' }}</router-link></li>
               <li><router-link to="/returns-policy">{{ currentLang === 'ar' ? 'سياسة الإرجاع والاستبدال' : 'Returns & Exchange Policy' }}</router-link></li>
               <li><router-link to="/faq">{{ currentLang === 'ar' ? 'الأسئلة الشائعة' : 'FAQ' }}</router-link></li>
-              <!-- HIDDEN for now: the blog (route commented out in router/index.js). -->
-              <!-- <li><router-link to="/blog">{{ currentLang === 'ar' ? 'المدونة' : 'Blog' }}</router-link></li> -->
+              <li><router-link to="/blog">{{ currentLang === 'ar' ? 'المدونة' : 'Blog' }}</router-link></li>
             </ul>
           </div>
 
@@ -351,6 +351,7 @@ import WebsiteSearchModal from './WebsiteSearchModal.vue';
 import HeaderSearch from './HeaderSearch.vue';
 import { isOfferActive } from '../modules/product/composables/useOffers';
 import { useApiUpdates } from '../composables/useApiUpdates';
+import { resolveLink } from '../utils/externalLink';
 import footerFacebookIcon from '../assets/footer-facebook.svg';
 import footerYoutubeIcon from '../assets/footer-youtube.svg';
 import { settingsService } from '../services/settingsService';
@@ -819,6 +820,14 @@ const fetchCategories = async () => {
     categories.value = [];
   }
 };
+
+// The language was changed in another tab: reload here too, or this page would keep its language while asking the
+// API in the other one.
+const followLanguage = (event) => {
+  if (event.key === 'lang' && event.newValue && event.newValue !== locale.value) location.reload();
+};
+onMounted(() => window.addEventListener('storage', followLanguage));
+onUnmounted(() => window.removeEventListener('storage', followLanguage));
 
 const toggleLanguage = () => {
   const newLang = locale.value === 'ar' ? 'en' : 'ar';

@@ -29,7 +29,14 @@
         <h1 class="mockup-page-title">
           {{ currentOffer ? (localized(currentOffer, 'name') || currentOffer.name) : (currentLang === 'ar' ? 'كل العروض' : 'All Offers') }}
         </h1>
-        <span class="mockup-count-badge">({{ filteredProducts.length }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
+        <span v-if="!loading && !failed" class="mockup-count-badge">({{ filteredProducts.length }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
+      </div>
+
+      <!-- What the chosen offer gives, and until when -->
+      <div v-if="currentOffer" class="offer-summary" data-testid="offer-summary">
+        <span class="offer-summary-badge">{{ offerBadge(currentOffer, currentLang) }}</span>
+        <span v-if="currentOffer.description">{{ currentOffer.description }}</span>
+        <span v-if="currentOffer.end_date" class="offer-summary-end">{{ currentLang === 'ar' ? 'ساري حتى' : 'Valid until' }} <bdi>{{ String(currentOffer.end_date).slice(0, 10) }}</bdi></span>
       </div>
     </div>
 
@@ -38,7 +45,7 @@
       <div class="container bar-inner-content">
         <!-- Right side (in RTL): Results Count -->
         <div class="mockup-results-count">
-          {{ currentLang === 'ar' 
+          {{ loading || failed ? '' : currentLang === 'ar' 
             ? `عرض ${paginatedProducts.length} من أصل ${filteredProducts.length} منتج متوفر` 
             : `Showing ${paginatedProducts.length} of ${filteredProducts.length} available products` 
           }}
@@ -126,6 +133,8 @@
           :localized="localized"
           :current-offer="currentOffer"
           :loading="loading"
+          :failed="failed"
+          @retry="fetchOffers()"
           :filtered-products="filteredProducts"
           :paginated-products="paginatedProducts"
           :current-page="currentPage"
@@ -147,6 +156,7 @@ import OfferFiltersSidebar from '../components/OfferFiltersSidebar.vue';
 import OfferResultsGrid from '../components/OfferResultsGrid.vue';
 import { useOffersCatalog } from '../composables/useOffersCatalog';
 import { addProductToCart } from '../../../store/optionPicker';
+import { offerBadge } from '../../../domain/offers/siteOffer';
 
 const { fetchSettings } = useSettings();
 useSEO({
@@ -162,6 +172,7 @@ const {
   allProducts,
   offeredProducts,
   loading,
+  failed,
   selectedOfferId,
   currentPage,
   sortBy,

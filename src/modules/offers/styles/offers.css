@@ -528,3 +528,7 @@
     align-items: center;
   }
 }
+
+.offer-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0 0 1rem; font-size: 0.9rem; color: var(--color-text-secondary, #64748b); }
+.offer-summary-badge { padding: 0.35rem 0.85rem; border-radius: 999px; background: var(--color-brand-primary, #111827); color: #fff; font-weight: 800; font-size: 0.8rem; }
+.offer-summary-end { font-size: 0.8rem; }

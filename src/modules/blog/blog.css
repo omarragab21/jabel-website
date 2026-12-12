@@ -1,5 +1,7 @@
 /* المدونة: list and post pages (prefixed .blog- so it reaches nothing else). */
-.blog-page { max-width: 1180px; margin: 0 auto; padding: 2rem 1rem 4rem; color: var(--color-text-primary, #111827); }
+.blog-page { width: 100%; box-sizing: border-box; max-width: 1180px; margin: 0 auto; padding: 2rem 1rem 4rem; color: var(--color-text-primary, #111827); }
+/* Above 1024px the layout leaves no room for the fixed header, so the page does (as the offers page does). */
+@media (min-width: 1025px) { .blog-page { padding-top: 160px; } }
 .blog-hero { text-align: center; padding: 1.5rem 0 2rem; }
 .blog-hero h1 { margin: 0; font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 800; }
 .blog-hero p { margin: 0.6rem auto 0; max-width: 560px; color: var(--color-text-secondary, #64748b); line-height: 1.8; }
@@ -46,3 +48,10 @@
 .blog-content img { max-width: 100%; height: auto; border-radius: 14px; display: block; margin: 0 auto; }
 .blog-content figcaption { margin-top: 0.5rem; text-align: center; font-size: 0.85rem; color: var(--color-text-secondary, #64748b); }
 .blog-content hr { border: none; border-top: 1px solid var(--border-color, #e5e7eb); margin: 2.2rem 0; }
+
+.blog-categories { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin: 0 0 1.75rem; }
+.blog-chip { font: inherit; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-card, #fff); color: inherit; cursor: pointer; }
+.blog-chip.active { background: var(--color-brand-primary, #111827); border-color: var(--color-brand-primary, #111827); color: #fff; }
+.blog-chip:disabled { opacity: 0.45; cursor: default; }
+.blog-card-category { align-self: flex-start; font-size: 0.72rem; font-weight: 800; color: var(--color-brand-primary, #111827); }
+.blog-pages { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2.25rem; font-size: 0.85rem; }

@@ -176,7 +176,7 @@ const PERSIST_MAX_ENTRY_CHARS = 700 * 1000;         // skip pathological payload
 const PERSIST_MAX_TOTAL_CHARS = 3 * 1000 * 1000;    // ~3M chars of the ~5M quota
 // The storefront API lives under /v1/website/ (the old /v1/site/ prefix matched nothing, so nothing was kept).
 const PERSISTABLE_ENDPOINTS = [
-  /^\/v1\/website\/(settings|sliders|site-images|categories|offers|discounts|new-paper-lines|branches|cities|areas)(\/|$)/,
+  /^\/v1\/website\/(settings|sliders|site-images|categories|offers|discounts|blog-posts|blog-categories|new-paper-lines|branches|cities|areas)(\/|$)/,
   /^\/v1\/website\/products(\/|$)(?!.*\/reviews(\/|$))/,
 ];
 

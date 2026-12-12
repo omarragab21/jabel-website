@@ -11,7 +11,7 @@ const checkoutRequestOptions = (idempotencyKey) => ({
 });
 
 export const checkoutService = {
-  validateCoupon: (code, amount) => couponService.validate(code, amount),
+  validateCoupon: (code, amount, items) => couponService.validate(code, amount, items),
 
   // Both calls resolve with the full axios response: the checkout safety helpers
   // (extractCreatedOrder / extractPaymentUrl) read `response.data` and the HTTP status.

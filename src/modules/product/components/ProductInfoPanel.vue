@@ -6,6 +6,10 @@
               <!-- image-actions-bar -->
               <div class="image-actions-bar">
                 <span v-if="categoryLabel" class="category-name">{{ categoryLabel }}</span>
+                <router-link v-if="brandLink" :to="brandLink" class="product-brand-link" data-testid="product-brand">
+                  <img v-if="brand.logo" :src="brand.logo" alt="" />
+                  <span>{{ brandLabel }}</span>
+                </router-link>
                 <WishlistHeart :product="product" variant="inline" show-text class="detail-wishlist" />
                 <button class="share-action-btn" @click.stop="emit('open-share')" type="button" :title="locale === 'ar' ? 'مشاركة المنتج' : 'Share product'">
                   <span class="share-icon-box"><span class="share-icon-inset"><img :src="shareIcon" alt="" class="share-icon-svg" /></span></span>
@@ -40,9 +44,12 @@
                   <CurrencyText class="riyal-svg currency-text" aria-hidden="true" style="font-size: 26px" />
                   <span class="price-amount">{{ formatPrice(shownPrice) }}</span>
                 </div>
-                <div v-if="hasDiscount" class="price-before-discount" :class="{ 'is-en': locale === 'en' }" dir="ltr">
-                  <CurrencyText class="riyal-mask-sm currency-text" aria-hidden="true" style="font-size: 13px" />
-                  <span>{{ formatPrice(product.price) }}</span>
+                <div v-if="hasDiscount" class="price-before-row">
+                  <div class="price-before-discount" :class="{ 'is-en': locale === 'en' }" dir="ltr">
+                    <CurrencyText class="riyal-mask-sm currency-text" aria-hidden="true" style="font-size: 13px" />
+                    <span>{{ formatPrice(product.price) }}</span>
+                  </div>
+                  <span v-if="discountText" class="detail-discount-badge" dir="ltr" data-testid="detail-discount-badge">{{ discountText }}</span>
                 </div>
                 <span class="vat-tag">{{ locale === 'ar' ? 'شامل ضريبة القيمة المضافة' : 'Includes VAT' }}</span>
               </div>
@@ -121,6 +128,8 @@
 </template>
 <script setup>
 import { computed, toRefs } from 'vue';
+import { discountBadgeText } from '../../../domain/product/productDiscount';
+import { brandName, brandProductsLink, productBrand } from '../../../domain/brand/siteBrand';
 import WishlistHeart from '../../../components/WishlistHeart.vue';
 import shareIcon from '../../../assets/pd-share.svg';
 import starFilledIcon from '../../../assets/pd-star-filled.svg';
@@ -139,9 +148,15 @@ const categoryLabel = computed(() => {
   }
   return '';
 });
+// The product's brand links to that brand's products (nothing is shown for a product without a brand).
+const brand = computed(() => productBrand(product.value));
+const brandLabel = computed(() => brandName(brand.value, locale.value));
+const brandLink = computed(() => (brand.value && brandLabel.value ? brandProductsLink(brand.value) : ''));
 // Inside a running bundle the page shows the bundle's price for this product next to the old one.
 const shownPrice = computed(() => bundleDeal.value?.price ?? currentPrice.value);
 const hasDiscount = computed(() => Number(product.value?.price) > Number(shownPrice.value));
+// The same badge the product card shows ("-20%", or the amount saved), for the chosen variant.
+const discountText = computed(() => discountBadgeText(product.value, locale.value));
 const increaseQuantity = () => emit('update:quantity', quantity.value + 1);
 const decreaseQuantity = () => emit('update:quantity', quantity.value > 1 ? quantity.value - 1 : quantity.value);
 const handleAddToCart = () => emit('add-to-cart');

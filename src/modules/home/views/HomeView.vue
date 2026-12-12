@@ -139,6 +139,9 @@
     <!-- 3. Shop by Category (تسوق حسب التصنيف) -->
     <CategoryCarousel :categories="homeCategories" :loading="categoriesLoading" :title="homeCategoryTitle" />
 
+    <!-- Shop by brand: the featured brands (hidden while there are none) -->
+    <BrandsStrip />
+
     <!-- 4. Product lists from the dashboard (Settings > Homepage): the first one sits above the offers.
          Until the settings are known, one skeleton list stands in (no built-in lists or titles). -->
     <section v-if="!homeSettingsReady" class="home-section product-list-section container" aria-busy="true">
@@ -291,7 +294,7 @@ import { useRouter } from 'vue-router';
 import { addProductToCart } from '../../../store/optionPicker';
 import { useLocalized } from '../../../composables/useLocalized';
 import { useOffers } from '../../product/composables/useOffers';
-import { discountBadge } from '../../../domain/offers/siteDiscount';
+import { offerBadge } from '../../../domain/offers/siteOffer';
 import { useSEO } from '../../../composables/useSEO';
 import { useApiUpdates } from '../../../composables/useApiUpdates';
 import { useSliderEdges } from '../../../composables/useSliderEdges';
@@ -305,6 +308,7 @@ import ProductCard from '../../product/components/ProductCard.vue';
 import ProductCardSkeleton from '../../../components/skeleton/ProductCardSkeleton.vue';
 import PortraitCardSkeleton from '../../../components/skeleton/PortraitCardSkeleton.vue';
 import CategoryCarousel from '../../category/components/CategoryCarousel.vue';
+import BrandsStrip from '../../brand/components/BrandsStrip.vue';
 import PortraitCard from '../../../components/PortraitCard.vue';
 import { productService } from '../../product/services/productService';
 import { settingsService } from '../../../services/settingsService';
@@ -510,13 +514,11 @@ const trustFeatures = computed(() => {
 });
 const displayOffers = computed(() => {
   if (!rawOffers.value.length) return [];
-  const isAr = currentLang.value === 'ar';
   return rawOffers.value.map((offer) => {
-    const title = isAr
-      ? (offer.name_i18n?.ar || localized(offer, 'name') || offer.name)
-      : (offer.name_i18n?.en || localized(offer, 'name') || offer.name);
-    const badgeText = discountBadge(offer, currentLang.value);
-    const description = isAr ? offer.description_i18n?.ar : offer.description_i18n?.en;
+    // The API already wrote the name and description in the visitor's language.
+    const title = offer.name;
+    const badgeText = offerBadge(offer, currentLang.value);
+    const description = offer.description;
     return {
       id: offer.id,
       title,
@@ -606,7 +608,7 @@ const addToCart = (product) => {
 // on a periodic refresh, which updates the page silently (no skeletons) and
 // keeps what is on screen if the request fails.
 const HOME_LOAD = { cache: true };
-const HOME_STORE_ENDPOINTS = ['/v1/website/products', '/v1/website/categories', '/v1/website/offers', '/v1/website/discounts'];
+const HOME_STORE_ENDPOINTS = ['/v1/website/products', '/v1/website/categories', '/v1/website/offers'];
 const HOME_REFRESH = { cache: true, refresh: true };
 
 // Re-rendering cards and the hero every few seconds is wasted work when
@@ -642,7 +644,7 @@ const fetchSliders = async (options = HOME_LOAD) => {
 const fetchOffers = async (options = HOME_LOAD) => {
   if (!options.refresh) offersLoading.value = true;
   try {
-    const result = await productService.getDiscounts({}, options);
+    const result = await productService.getOffers({}, options);
     replaceIfChanged(rawOffers, Array.isArray(result) ? result : []);
   } catch (err) {
     console.error('Failed to fetch offers from API:', err);

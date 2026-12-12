@@ -1,10 +1,12 @@
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useLocalized } from '../../../composables/useLocalized';
+import { useApiUpdates } from '../../../composables/useApiUpdates';
 import { productService } from '../../product/services/productService';
 import { matchesExtraFilters } from '../../../domain/product/productFilters';
+import { offerProductsFrom } from '../../../domain/offers/offerProducts';
 
-// The offers page: the dashboard's discounts that are running, each with the products it applies to.
+// The offers page: the offers that are running, each with its products.
 export function useOffersCatalog() {
   const router = useRouter();
   const route = useRoute();
@@ -12,6 +14,7 @@ export function useOffersCatalog() {
 
   const offers = ref([]);
   const loading = ref(true);
+  const failed = ref(false);
   const selectedOfferId = ref(null);
   const currentPage = ref(1);
   const perPage = ref(9);
@@ -90,21 +93,35 @@ export function useOffersCatalog() {
     if (found) selectedOfferId.value = found.id;
   };
 
-  const fetchOffers = async () => {
-    loading.value = true;
+  // `quiet`: a refresh behind what is already on screen, with no spinner and no error state.
+  const fetchOffers = async ({ quiet = false } = {}) => {
+    if (!quiet) loading.value = true;
     try {
-      const list = await productService.getDiscounts();
-      // Each offer with all of its products; one that cannot be read is left out rather than shown empty.
-      const detailed = await Promise.allSettled(list.map((offer) => productService.getDiscount(offer.id)));
-      offers.value = detailed.map((result, index) => (result.status === 'fulfilled' ? { ...list[index], ...result.value } : null))
+      const list = await productService.getOffers();
+      // The offer items carry a short copy of each product; the catalog has everything a product card shows.
+      const catalog = list.length
+        ? await productService.getProducts({ is_active: 1, per_page: 1000 }).then((result) => result.data || result.items || []).catch(() => [])
+        : [];
+      // A list entry without its products is read on its own; one that cannot be read is left out.
+      const detailed = await Promise.allSettled(list.map((offer) => (offer.items.length ? offer : productService.getOffer(offer.id))));
+      offers.value = detailed
+        .map((result) => (result.status === 'fulfilled' ? { ...result.value, products: offerProductsFrom(result.value, catalog) } : null))
         .filter((offer) => offer && offer.products.length > 0);
+      failed.value = false;
+      resolveOfferFromQuery();
     } catch (err) {
       console.error('Failed to fetch offers from API:', err);
-      offers.value = [];
+      if (!quiet) {
+        offers.value = [];
+        failed.value = true;
+      }
     } finally {
       loading.value = false;
     }
   };
+
+  // The page paints from the last visit's answer; when the fresh one differs (a new offer, a new price), show it.
+  useApiUpdates(['/v1/website/offers', '/v1/website/products'], () => fetchOffers({ quiet: true }));
 
   watch(() => route.query.offer, () => {
     resolveOfferFromQuery();
@@ -116,6 +133,7 @@ export function useOffersCatalog() {
     offers,
     allProducts,
     loading,
+    failed,
     selectedOfferId,
     currentPage,
     perPage,

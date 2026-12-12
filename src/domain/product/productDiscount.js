@@ -1,5 +1,6 @@
 // How a product's discount is shown. The discount itself comes from the API (an offer applied to the product):
 // a percentage, or a fixed amount, which must not be shown as "-100%".
+import { buyGetLabel } from '../offers/siteOffer.js';
 
 const amountText = (value, lang) => {
   const shown = (Number(value) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -30,3 +31,6 @@ export const fixedDiscountAmount = (product) => {
   const amount = Number(product.discount_info.amount_saved || product.discount_info.value) || 0;
   return amount.toLocaleString('en-US', { maximumFractionDigits: 2 });
 };
+
+/** The "buy X get Y free" badge of a product in such an offer (the server gives the free items in the order). */
+export const productBuyGetText = (product, lang = 'ar') => buyGetLabel(product?.offer?.buy_get_rule, lang);

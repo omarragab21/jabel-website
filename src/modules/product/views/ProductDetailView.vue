@@ -133,7 +133,7 @@
       <div class="container related-container">
         <div class="related-section-header">
           <h2 class="related-heading">{{ locale === 'ar' ? 'منتجات ذات صلة' : 'Related Products' }}</h2>
-          <p class="related-subheading">{{ locale === 'ar' ? 'أجهزة مطابقة تكمل تصميم مطبخك الفاخر' : 'Compatible appliances to complete your luxury kitchen' }}</p>
+          <p class="related-subheading">{{ locale === 'ar' ? 'منتجات مختارة قد تناسب احتياجاتك الصحية' : 'Picked products that may suit your health needs' }}</p>
         </div>
         <div class="related-products-grid">
           <product-card 

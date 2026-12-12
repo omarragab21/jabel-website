@@ -519,6 +519,16 @@
               </div>
             </div>
 
+            <!-- row-offer: free items of a "buy and get" offer, as the server counts them -->
+            <div class="summary-card-row row-discount" v-if="offerSaving > 0" data-testid="offer-saving">
+              <span class="summary-card-label">{{ currentLocale === 'ar' ? 'خصم العرض' : 'Offer saving' }}</span>
+              <div class="price-unit discount-unit">
+                <span class="minus-sign">-</span>
+                <CurrencyText class="riyal-icon summary-riyal currency-text" aria-hidden="true" style="font-size: 13px" />
+                <span class="price-val">{{ formatPrice(offerSaving) }}</span>
+              </div>
+            </div>
+
             <!-- row-discount (if applied) -->
             <div class="summary-card-row row-discount" v-if="summaryRowFlags.discount">
               <span class="summary-card-label">{{ t('offers.discount') || 'الخصم' }}</span>
@@ -595,6 +605,7 @@
 </template>
 
 <script setup>
+import { readableMessage } from '../../../utils/apiMessages';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
@@ -632,6 +643,7 @@ import PriceText from '../../../components/PriceText.vue';
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue';
 import { describeSelectedOptions } from '../../../domain/product/productOptions';
 import { describeOrderItems, mergeOrderItems } from '../../../domain/order/orderOptions';
+import { useOfferQuote } from '../composables/useOfferQuote';
 import { logPayment } from '../../../utils/terminalLogger.js';
 import { summaryRows } from '../../../domain/cart/summaryRows.js';
 
@@ -772,7 +784,7 @@ const saveNewAddress = async (payload) => {
     addressTab.value = 'saved';
     if (saved) selectAddress(saved);
   } catch (error) {
-    dialog.alert(error?.response?.data?.message || t('profile.address_save_failed'), { type: 'error', title: t('checkout.add_new_address') });
+    dialog.alert(readableMessage(error?.response?.data?.message, locale.value, t('profile.address_save_failed')), { type: 'error', title: t('checkout.add_new_address') });
   } finally {
     savingAddress.value = false;
   }
@@ -848,8 +860,15 @@ onUnmounted(() => {
   checkoutStore.$reset();
 });
 
+const { savingFor: offerSavingFor } = useOfferQuote({
+  cartState,
+  authState,
+  couponCode: () => (discountAmount.value > 0 ? appliedCoupon.value?.code || couponCode.value?.trim() || null : null),
+});
+
 const {
   subtotalWithDiscount,
+  offerSaving,
   shippingAmount,
   taxAmount,
   grandTotal,
@@ -869,6 +888,7 @@ const {
   selectedPayment,
   getCartPricing,
   roundMoney,
+  offerSavingFor,
 });
 
 // Discount, VAT and shipping rows are shown only when they cost something.
@@ -938,6 +958,7 @@ const reviewPaymentMethod = computed(() => ({
 }));
 
 const { applyCoupon, removeCoupon, restoreCoupon } = useCheckoutCoupons({
+  cartState,
   couponCode,
   appliedCoupon,
   discountAmount,
@@ -1342,7 +1363,7 @@ const confirmOrder = async () => {
       return;
     }
     const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message;
-    dialog.alert(errorMsg || t('checkout.order_error'), { type: 'error', title: t('checkout.order_error_title') });
+    dialog.alert(readableMessage(errorMsg, locale.value, t('checkout.order_error')), { type: 'error', title: t('checkout.order_error_title') });
   } finally {
     orderSubmitting.value = false;
   }

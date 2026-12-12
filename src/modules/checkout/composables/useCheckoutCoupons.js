@@ -1,6 +1,7 @@
 import { clearActiveCoupon, readActiveCoupon, saveActiveCoupon } from '../../../services/activeCouponStorage';
 
 export function useCheckoutCoupons({
+  cartState,
   couponCode,
   appliedCoupon,
   discountAmount,
@@ -13,6 +14,8 @@ export function useCheckoutCoupons({
 }) {
   const localizeCouponMessage = (rawMsg, isSuccess) => {
     if (!rawMsg) return isSuccess ? t('checkout.coupon_applied') : t('checkout.invalid_coupon');
+    // couponService already words a refusal in the page's language.
+    if (!isSuccess && /[\u0600-\u06FF]|cannot be used with/.test(String(rawMsg))) return String(rawMsg);
     const message = rawMsg.toString().toLowerCase().trim();
     if (
       message.includes('coupon is valid') ||
@@ -38,7 +41,7 @@ export function useCheckoutCoupons({
 
     try {
       const codeClean = couponCode.value.trim();
-      const response = await checkoutService.validateCoupon(codeClean, subtotalWithDiscount.value);
+      const response = await checkoutService.validateCoupon(codeClean, subtotalWithDiscount.value, cartState.items);
       const isValid = response.valid === true ||
         response.is_valid === true ||
         response.success === true ||

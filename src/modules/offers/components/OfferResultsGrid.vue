@@ -7,6 +7,12 @@
             <p>{{ $t('common.loading') }}</p>
           </div>
 
+          <!-- The offers could not be read: not the same thing as having none -->
+          <div v-else-if="failed" class="empty-results-box" data-testid="offers-error">
+            <h3>{{ currentLang === 'ar' ? 'تعذّر تحميل العروض' : 'Could not load the offers' }}</h3>
+            <button type="button" class="pag-btn" style="width: auto; padding: 0 16px" @click="emit('retry')">{{ currentLang === 'ar' ? 'إعادة المحاولة' : 'Try again' }}</button>
+          </div>
+
           <!-- Empty State -->
           <div v-else-if="filteredProducts.length === 0" class="empty-results-box">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -68,10 +74,11 @@ defineProps({
   localized: { type: Function, required: true },
   currentOffer: { type: Object, default: null },
   loading: { type: Boolean, default: false },
+  failed: { type: Boolean, default: false },
   filteredProducts: { type: Array, default: () => [] },
   paginatedProducts: { type: Array, default: () => [] },
   currentPage: { type: Number, default: 1 },
   totalPages: { type: Number, default: 1 },
 });
-const emit = defineEmits(['open-product', 'add-to-cart', 'change-page']);
+const emit = defineEmits(['retry', 'open-product', 'add-to-cart', 'change-page']);
 </script>

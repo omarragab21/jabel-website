@@ -487,6 +487,22 @@
   color: #000000;
 }
 
+.price-before-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.detail-discount-badge {
+  background: #e53333;
+  color: #ffffff;
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .price-before-discount {
   position: relative;
   display: inline-flex;

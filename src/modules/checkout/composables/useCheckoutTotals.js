@@ -15,12 +15,16 @@ export function useCheckoutTotals({
   selectedPayment,
   getCartPricing,
   roundMoney,
+  // What the server's offers take off beyond the product prices (free items), for a given subtotal.
+  offerSavingFor = () => 0,
 }) {
   const cartPricing = computed(() => getCartPricing(cartState.items));
   const subtotalWithDiscount = computed(() => cartPricing.value.subtotal);
 
+  const offerSaving = computed(() => offerSavingFor(subtotalWithDiscount.value));
+
   const taxableAmount = computed(() => roundMoney(
-    Math.max(0, subtotalWithDiscount.value - discountAmount.value)
+    Math.max(0, subtotalWithDiscount.value - offerSaving.value - discountAmount.value)
   ));
 
   // 0 (or no value) means the shop has no free-shipping offer; it must not read as "free from 0".
@@ -63,6 +67,7 @@ export function useCheckoutTotals({
 
   return {
     subtotalWithDiscount,
+    offerSaving,
     taxableAmount,
     shippingAmount,
     taxAmount,

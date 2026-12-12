@@ -11,14 +11,23 @@
             <path d="M3.59736 0.676858C3.51667 0.737802 3.2758 0.919755 3.13694 1.02812C2.85884 1.24516 2.48929 1.54171 2.12085 1.86161C1.75054 2.18313 1.38989 2.52089 1.12477 2.82095C0.991829 2.9714 0.890812 3.10357 0.825063 3.21264C0.763226 3.31521 0.750367 3.3758 0.750367 3.3758C0.750367 3.3758 0.763227 3.43462 0.825061 3.53719C0.890809 3.64625 0.991825 3.77842 1.12477 3.92888C1.38989 4.22893 1.75054 4.56669 2.12085 4.88821C2.4893 5.20811 2.85885 5.50467 3.13696 5.7217C3.27582 5.83007 3.51635 6.01177 3.59704 6.07271C3.7638 6.19553 3.79977 6.43053 3.67695 6.59729C3.55413 6.76405 3.31938 6.79968 3.15262 6.67686L3.15135 6.6759C3.06672 6.61198 2.81722 6.42353 2.67554 6.31296C2.39115 6.09103 2.0107 5.78581 1.62914 5.45453C1.24946 5.12487 0.860106 4.76204 0.562729 4.42548C0.41442 4.25763 0.281061 4.08748 0.182748 3.9244C0.0906402 3.77161 0 3.57816 0 3.37491C0 3.17165 0.0906433 2.97821 0.182751 2.82542C0.281064 2.66234 0.414422 2.49219 0.56273 2.32434C0.860105 1.98779 1.24945 1.62495 1.62914 1.29529C2.01068 0.964013 2.39113 0.658798 2.67552 0.436859C2.8173 0.326216 3.06681 0.137753 3.15127 0.0739647L3.15236 0.0731398C3.31912 -0.0496775 3.55411 -0.0142297 3.67692 0.152531C3.79974 0.319286 3.7641 0.554038 3.59736 0.676858Z" fill="#000000"/>
           </svg>
         </span>
-        <span class="crumb-current">{{ currentCategoryTitle || (currentLang === 'ar' ? 'المنتجات' : 'Products') }}</span>
+        <span class="crumb-current">{{ pageTitleOrBlank(currentLang === 'ar' ? 'المنتجات' : 'Products') }}</span>
       </nav>
 
       <!-- Page Title Row -->
       <div class="mockup-title-row" data-testid="category-banner">
-        <h1 class="mockup-page-title">{{ currentCategoryTitle || (currentLang === 'ar' ? 'جميع منتجات' : 'All Products') }}</h1>
+        <h1 class="mockup-page-title">{{ pageTitleOrBlank(currentLang === 'ar' ? 'جميع منتجات' : 'All Products') }}</h1>
         <span v-if="loading && !products.length" class="sk-shimmer sk-line" style="width: 90px" role="status" aria-busy="true"></span>
         <span v-else class="mockup-count-badge">({{ totalProductsCount }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
+      </div>
+
+      <!-- The chosen brand: its logo and description -->
+      <div v-if="currentBrand" class="brand-banner" data-testid="brand-banner">
+        <img v-if="currentBrand.logo" :src="currentBrand.logo" :alt="currentBrandTitle" />
+        <div class="brand-banner-text">
+          <p class="brand-banner-name">{{ currentBrandTitle }}</p>
+          <p v-if="currentBrandDescription" class="brand-banner-desc">{{ currentBrandDescription }}</p>
+        </div>
       </div>
     </div>
 
@@ -106,6 +115,9 @@
           :selected-category="selectedCategory"
           :total-all-count="totalAllCount"
           :current-lang="currentLang"
+          :brands="brands"
+          :selected-brand="selectedBrand"
+          :select-brand="selectBrand"
           :in-stock-only="inStockOnly"
           :has-discount-only="hasDiscountOnly"
           :localized="localized"
@@ -151,6 +163,7 @@ import { useSEO } from '../../../composables/useSEO';
 import { useApiUpdates } from '../../../composables/useApiUpdates';
 import { trackSearch } from '../../../utils/metaPixel';
 import { productService } from '../services/productService';
+import { brandDescription, brandName, parseBrandQuery } from '../../../domain/brand/siteBrand';
 
 const router = useRouter();
 const route = useRoute();
@@ -181,12 +194,16 @@ const sortBy = ref('relevant');
 
 // Filters
 const selectedCategory = ref(null);
+const selectedBrand = ref(parseBrandQuery(route.query.brand_id));
+const brands = ref([]);
+// False until the brand list has answered once: a brand page waits for it instead of flashing the generic title.
+const brandsLoaded = ref(false);
 const inStockOnly = ref(false);
 const hasDiscountOnly = ref(false);
 const filtersOpen = ref(false);
 
 const activeFiltersCount = computed(
-  () => (selectedCategory.value ? 1 : 0) + (inStockOnly.value ? 1 : 0) + (hasDiscountOnly.value ? 1 : 0),
+  () => (selectedCategory.value ? 1 : 0) + (selectedBrand.value ? 1 : 0) + (inStockOnly.value ? 1 : 0) + (hasDiscountOnly.value ? 1 : 0),
 );
 
 const totalAllCount = computed(() => {
@@ -210,19 +227,45 @@ const currentCategoryTitle = computed(() => {
   return null;
 });
 
+const currentBrand = computed(() => (selectedBrand.value ? brands.value.find((brand) => String(brand.id) === String(selectedBrand.value)) || null : null));
+const currentBrandTitle = computed(() => (currentBrand.value ? brandName(currentBrand.value, currentLang.value) : null));
+const currentBrandDescription = computed(() => (currentBrand.value ? brandDescription(currentBrand.value, currentLang.value) : ''));
+
+// The brand's name; while a brand page is still waiting for its brand, blank rather than the generic title.
+const pageTitleOrBlank = (fallback) => {
+  if (currentBrandTitle.value) return currentBrandTitle.value;
+  if (selectedBrand.value && !brandsLoaded.value) return '';
+  return currentCategoryTitle.value || fallback;
+};
+
 const activeFilterChips = computed(() => {
   const ar = currentLang.value === 'ar';
   const chips = [];
   if (selectedCategory.value && currentCategoryTitle.value) {
     chips.push({ key: 'category', label: currentCategoryTitle.value, remove: () => selectCategory(null) });
   }
+  if (selectedBrand.value && currentBrandTitle.value) {
+    chips.push({ key: 'brand', label: currentBrandTitle.value, remove: () => selectBrand(null) });
+  }
   if (inStockOnly.value) chips.push({ key: 'stock', label: ar ? 'متوفر في المخزون' : 'In Stock', remove: toggleInStock });
   if (hasDiscountOnly.value) chips.push({ key: 'offers', label: ar ? 'ضمن العروض' : 'In offers', remove: toggleDiscount });
   return chips;
 });
 
+// Keeps ?brand_id= in step with the filter; the route watcher then refetches.
+const syncBrandQuery = (brandId) => {
+  const query = { ...route.query };
+  if (brandId) query.brand_id = String(brandId); else delete query.brand_id;
+  // the watcher rebuilds the category from the URL, so a category picked in the sidebar has to be in it too
+  if (selectedCategory.value) { query.category_id = String(selectedCategory.value); delete query.subcategory_id; }
+  delete query.page;
+  router.push({ path: route.path, query });
+};
+
 const resetFilters = () => {
   selectedCategory.value = null;
+  selectedBrand.value = null;
+  if (route.query.brand_id) syncBrandQuery(null);
   inStockOnly.value = false;
   hasDiscountOnly.value = false;
   currentPage.value = 1;
@@ -233,6 +276,12 @@ const selectCategory = (catId) => {
   selectedCategory.value = catId;
   currentPage.value = 1;
   fetchProducts();
+};
+
+const selectBrand = (brandId) => {
+  selectedBrand.value = brandId;
+  currentPage.value = 1;
+  syncBrandQuery(brandId);
 };
 
 const toggleInStock = () => {
@@ -263,6 +312,19 @@ const changePage = (page) => {
   currentPage.value = page;
   window.scrollTo({ top: 0, behavior: 'smooth' });
   fetchProducts();
+};
+
+// The brands that have products, for the filter. A failure just hides the filter.
+const fetchBrands = async () => {
+  try {
+    const list = await productService.getBrandsWithProductCounts({ with_products_only: 1, per_page: 50 });
+    brands.value = Array.isArray(list) ? list : [];
+  } catch (err) {
+    console.error('Failed to fetch brands:', err);
+    brands.value = [];
+  } finally {
+    brandsLoaded.value = true;
+  }
 };
 
 const fetchCategories = async ({ quiet = false } = {}) => {
@@ -310,6 +372,7 @@ const fetchProducts = async ({ quiet = false } = {}) => {
       page: currentPage.value,
       per_page: perPage.value,
       category_id: selectedCategory.value || undefined,
+      brand_id: selectedBrand.value || undefined,
       sort_by: sortBy.value,
       in_stock: inStockOnly.value ? 1 : 0,
       has_discount: hasDiscountOnly.value ? 1 : undefined,
@@ -348,8 +411,9 @@ const fetchProducts = async ({ quiet = false } = {}) => {
 
 let routeSearchTimeout = null;
 const queryCategoryId = () => route.query.category_id || route.query.subcategory_id;
-watch(() => [route.query.category_id, route.query.subcategory_id, route.query.search, route.query.q, route.query.keyword, route.query.page, route.query.sort_by], () => {
+watch(() => [route.query.category_id, route.query.subcategory_id, route.query.brand_id, route.query.search, route.query.q, route.query.keyword, route.query.page, route.query.sort_by], () => {
   selectedCategory.value = queryCategoryId() ? parseInt(queryCategoryId(), 10) : null;
+  selectedBrand.value = parseBrandQuery(route.query.brand_id);
   currentPage.value = route.query.page ? Math.max(1, parseInt(route.query.page, 10) || 1) : 1;
   sortBy.value = route.query.sort_by || 'relevant';
   clearTimeout(routeSearchTimeout);
@@ -358,16 +422,17 @@ watch(() => [route.query.category_id, route.query.subcategory_id, route.query.se
 }, { immediate: true });
 
 // Rendered from the cached catalogue at once; a newer copy from the background refresh updates it quietly.
-useApiUpdates(['/v1/website/products', '/v1/website/categories', '/v1/website/offers', '/v1/website/discounts'], () => Promise.allSettled([
+useApiUpdates(['/v1/website/products', '/v1/website/categories', '/v1/website/offers', '/v1/website/brands'], () => Promise.allSettled([
   fetchProducts({ quiet: true }),
   fetchCategories({ quiet: true }),
+  fetchBrands(),
 ]));
 
 onMounted(async () => {
   if (queryCategoryId()) {
     selectedCategory.value = parseInt(queryCategoryId(), 10);
   }
-  await Promise.allSettled([fetchCategories(), fetchOffers()]);
+  await Promise.allSettled([fetchCategories(), fetchOffers(), fetchBrands()]);
 });
 
 onUnmounted(() => {

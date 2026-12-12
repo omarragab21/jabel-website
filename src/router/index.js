@@ -12,6 +12,7 @@ const routes = [
     children: [
       { path: '', name: 'Home', component: () => import('../modules/home/views/HomeView.vue') },
       { path: 'products', name: 'StoreProducts', component: () => import('../modules/product/views/ProductsView.vue') },
+      { path: 'brands', name: 'Brands', component: () => import('../modules/brand/views/BrandsView.vue') },
       { path: 'offers', name: 'Offers', component: () => import('../modules/offers/views/OffersView.vue') },
       // The old name of the offers page (links in earlier notifications and bookmarks).
       { path: 'bundles', redirect: (to) => ({ path: '/offers', query: to.query }) },
@@ -41,10 +42,8 @@ const routes = [
       { path: 'faq', name: 'Faq', component: () => import('../modules/legal/views/InfoPageView.vue'), meta: { legalPage: 'faq' } },
       { path: 'page/faq', name: 'PageFaq', component: () => import('../modules/legal/views/InfoPageView.vue'), meta: { legalPage: 'faq' } },
       // المدونة (written in the dashboard). Must stay above the ':slug' catch-all below.
-      // HIDDEN for now (المدونة): no route, so /blog and /blog/<post> open the not-found page. The module is kept;
-      // uncomment these two lines and the footer link in WebsiteLayout.vue to bring it back.
-      // { path: 'blog', name: 'Blog', component: () => import('../modules/blog/views/BlogListView.vue') },
-      // { path: 'blog/:slug', name: 'BlogPost', component: () => import('../modules/blog/views/BlogPostView.vue') },
+      { path: 'blog', name: 'Blog', component: () => import('../modules/blog/views/BlogListView.vue') },
+      { path: 'blog/:slug', name: 'BlogPost', component: () => import('../modules/blog/views/BlogPostView.vue') },
       { path: 'page/:id', name: 'Page', component: () => import('../modules/dynamic/views/DynamicPageView.vue') },
       { path: ':slug', name: 'DynamicPage', component: () => import('../modules/dynamic/views/DynamicPageView.vue') },
       { path: 'admin', name: 'WebsiteAdminBlocked', component: NotFoundView },

@@ -1,5 +1,6 @@
 import { localizedText } from '../utils/productAttributes.js';
 import { isTestCategory, isTestProduct } from '../utils/catalogVisibility.js';
+import { normalizeSiteBrand } from '../domain/brand/siteBrand.js';
 
 const asArray = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 
@@ -63,7 +64,7 @@ export const normalizeSiteProduct = (product = {}) => {
   const images = (primaryIdx > 0 ? [rawImages[primaryIdx], ...rawImages.slice(0, primaryIdx), ...rawImages.slice(primaryIdx + 1)] : rawImages)
     .map(normalizeImage).filter(Boolean);
   const originalPrice = Number(product.price) || 0;
-  // A product is only discounted by an offer (GET /v1/website/discounts), which the API reports as the product's
+  // A product is only discounted by an offer (GET /v1/website/offers), which the API reports as the product's
   // `discount` object ({ type, value, amount_saved }). A discount set on the product itself is not shown.
   const offerInfo = product.discount && typeof product.discount === 'object' ? product.discount : null;
   const offerPrice = Number(product.final_price ?? product.discount_price);
@@ -117,6 +118,9 @@ export const normalizeSiteProduct = (product = {}) => {
     stock: stockCount,
     quantity: stockCount,
     category: product.category ? normalizeSiteCategory(product.category) : product.category,
+    // The product's brand (null when it has none) and its id, so the store can filter and link by brand.
+    brand: product.brand && typeof product.brand === 'object' ? normalizeSiteBrand(product.brand) : (product.brand ?? null),
+    brand_id: normalizeId(product.brand_id ?? (product.brand && typeof product.brand === 'object' ? product.brand.id : null)) ?? null,
   };
 };
 
@@ -142,27 +146,3 @@ export const normalizeSiteReview = (review = {}) => ({
   comment: review.comment || review.body || '',
 });
 
-export const normalizeSiteOffer = (offer = {}) => {
-  const items = Array.isArray(offer.items) ? offer.items : [];
-  const selectedProducts = items
-    .map((item) => normalizeId(item.product_id ?? item.product?.id))
-    .filter(Boolean);
-  const name = offer.name || '';
-  const description = offer.description || '';
-  return {
-    ...offer,
-    id: normalizeId(offer.id),
-    name,
-    name_i18n: { ar: offer.name_ar || name, en: offer.name_en || name },
-    description_i18n: { ar: offer.description_ar || description, en: offer.description_en || description },
-    selected_products: selectedProducts,
-    // Tijara bundle offers arrive with item lines rather than an explicit
-    // applies_to field. Treat those lines as the product scope on the store.
-    applies_to: offer.applies_to || (selectedProducts.length ? 'products' : 'all'),
-    items,
-    is_active: offer.is_active ?? offer.is_valid_now ?? true,
-    type: 'bundle',
-    value: Number(offer.bundle_price) || 0,
-    image: normalizeImage(offer.image),
-  };
-};

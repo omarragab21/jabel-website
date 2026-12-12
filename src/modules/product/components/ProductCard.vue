@@ -50,6 +50,7 @@
           <template v-else-if="fixedAmount">-<CurrencyText class="badge-riyal currency-text" data-testid="discount-riyal" aria-hidden="true" style="font-size: 10px" />{{ fixedAmount }}</template>
           <template v-else>{{ discountLabel }}</template>
         </span>
+        <span class="badge-sale badge-buyget" v-if="buyGetText" data-testid="buyget-badge">{{ buyGetText }}</span>
       </div>
 
       <!-- "Only N left" low-stock overlay hidden by request:
@@ -65,6 +66,7 @@
     <div class="product-info">
       <span class="origin-tag">{{ displayCategory }}</span>
       
+      <span v-if="brandText" class="product-card-brand" dir="auto" data-testid="card-brand">{{ brandText }}</span>
       <h3 class="product-name" dir="auto" :title="productName">{{ productName }}</h3>
       
       <div class="product-divider"></div>
@@ -99,11 +101,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useOffers } from '../composables/useOffers';
-import { discountBadgeText, fixedDiscountAmount } from '../../../domain/product/productDiscount';
+import { discountBadgeText, fixedDiscountAmount, productBuyGetText } from '../../../domain/product/productDiscount';
 import { useLocalized } from '../../../composables/useLocalized';
 import { formatPrice } from '../../../utils/price';
 import bagIcon from '../../../assets/card-bag.svg';
 import WishlistHeart from '../../../components/WishlistHeart.vue';
+import { brandName, productBrand } from '../../../domain/brand/siteBrand';
 import { markImageSeen, wasImageSeen } from '../../../utils/seenImages';
 
 const props = defineProps({
@@ -210,6 +213,8 @@ const discountLabel = computed(() => (bundleDeal.value || !props.product
   ? `-${Math.round(discountPercentage.value)}%`
   : (discountBadgeText(props.product, currentLang.value) || `-${Math.round(discountPercentage.value)}%`)));
 
+const buyGetText = computed(() => productBuyGetText(props.product, currentLang.value));
+
 const currentPrice = computed(() => {
   if (!props.product) return 0;
   if (bundleDeal.value) return bundleDeal.value.price;
@@ -275,6 +280,11 @@ const secondaryImageUrl = computed(() => {
   return null;
 });
 
+ 
+// The brand's name above the product name (nothing for a product without a brand).
+const brandText = computed(() => brandName(productBrand(props.product), currentLang.value));
 </script>
 
-<style src="../styles/product-card.css" scoped></style>
+<style src="../styles/product-card.css" scoped>.product-card-brand { display: block; font-size: 12px; font-weight: 700; color: #777; margin-bottom: 2px; }
+.badge-buyget { white-space: normal; max-width: 160px; line-height: 1.4; }
+</style>

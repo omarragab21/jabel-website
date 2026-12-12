@@ -1,31 +1,35 @@
-// المدونة. TRIAL: the posts come from the public site settings, key "blog_posts" (written by the dashboard), so the
-// blog works on the current backend. When GET /v1/website/blogs and /v1/website/blogs/{slug} exist
-// (docs/blog-api.md), only this file changes: the pages keep the same post shape.
-import settingsService from './settingsService';
-import { API_UPDATED_EVENT } from './apiClient';
-import { settingsToObject } from '../utils/siteSettings';
-import { publishedPosts } from '../domain/blog/blogPost';
+// المدونة: the public blog endpoints. The API localises them from Accept-Language and the cache is keyed by language.
+import { getCached, parseCollectionResponse, parseDataResponse, API_UPDATED_EVENT } from './apiClient';
+import { normalizeCategory, normalizePost } from '../domain/blog/blogPost';
 
-const fromSettings = (settings) => publishedPosts(settingsToObject(settings).blog_posts);
+const POSTS = '/v1/website/blog-posts';
+const CATEGORIES = '/v1/website/blog-categories';
+export const BLOG_PAGE_SIZE = 9;
 
-/** Published posts, newest first. */
-export const loadBlogPosts = async () => fromSettings(await settingsService.getSettings());
-
-/** One published post by its address, or null. */
-export const loadBlogPost = async (slug) => (await loadBlogPosts()).find((post) => post.slug === slug) || null;
-
-/** The posts from fresh cached settings (renders at once), or null. */
-export const peekBlogPosts = () => {
-  const cached = settingsService.peekSettings();
-  return cached ? fromSettings(cached) : null;
+/** One page of published posts, newest first: { posts, page, lastPage, total }. */
+export const loadBlogPosts = async ({ page = 1, categoryId = '', perPage = BLOG_PAGE_SIZE } = {}) => {
+  const params = { page, per_page: perPage, ...(categoryId ? { blog_category_id: categoryId } : {}) };
+  const result = parseCollectionResponse(await getCached(POSTS, params));
+  return { posts: result.items.map(normalizePost), page: result.current_page, lastPage: result.last_page, total: result.total };
 };
 
-/**
- * Calls `reload` when a background refresh brings new settings (a post was just published, edited or removed), like
- * the other pages do (API_UPDATED_EVENT). Returns the function that stops listening.
- */
+/** One published post by its address (or id), or null when the API does not have it. */
+export const loadBlogPost = async (slug) => {
+  try {
+    const post = parseDataResponse(await getCached(`${POSTS}/${encodeURIComponent(slug)}`, {}));
+    return post?.id === undefined ? null : normalizePost(post);
+  } catch (error) {
+    if (error?.response?.status === 404 || error?.status === 404) return null;
+    throw error;
+  }
+};
+
+export const loadBlogCategories = async () => parseCollectionResponse(await getCached(CATEGORIES, {}))
+  .items.map(normalizeCategory).filter(Boolean);
+
+/** Calls `reload` when a background refresh brings a newer blog answer. Returns the function that stops listening. */
 export const onBlogUpdated = (reload) => {
-  const handler = (event) => { if (event?.detail?.endpoint === '/v1/website/settings') reload(); };
+  const handler = (event) => { if (String(event?.detail?.endpoint || '').startsWith('/v1/website/blog-')) reload(); };
   window.addEventListener(API_UPDATED_EVENT, handler);
   return () => window.removeEventListener(API_UPDATED_EVENT, handler);
 };

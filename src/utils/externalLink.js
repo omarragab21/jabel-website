@@ -15,6 +15,27 @@ const isGenericSearchDestination = (value) => {
   }
 };
 
+// The store's own public addresses: a link the dashboard saved with one of them is a page of this site.
+const SITE_HOSTS = ['jabel-website.vercel.app'];
+
+const siteHosts = () => [...SITE_HOSTS, (typeof window !== 'undefined' && window.location?.host) || ''].filter(Boolean);
+
+// "https://<the store>/product/5?x=1" -> "/product/5?x=1"; null for any other site.
+const ownPath = (href) => {
+  try {
+    const url = new URL(href);
+    return siteHosts().includes(url.host) ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+};
+
+const fullAddress = (href, fallback) => {
+  if (isGenericSearchDestination(href)) return { external: false, href: fallback };
+  const path = ownPath(href);
+  return path === null ? { external: true, href } : { external: false, href: path };
+};
+
 export const resolveLink = (value, fallback = '/products') => {
   let raw = stripControlCharacters(value ?? '').trim();
   const schemeProbe = raw.replace(/\s+/g, '');
@@ -23,23 +44,9 @@ export const resolveLink = (value, fallback = '/products') => {
   // Undo the "/https://…" that a router-link already produced.
   if (/^\/https?:\/\//i.test(raw)) raw = raw.slice(1);
 
-  if (/^https?:\/\//i.test(raw)) {
-    return isGenericSearchDestination(raw)
-      ? { external: false, href: fallback }
-      : { external: true, href: raw };
-  }
-  if (raw.startsWith('//')) {
-    const href = `https:${raw}`;
-    return isGenericSearchDestination(href)
-      ? { external: false, href: fallback }
-      : { external: true, href };
-  }
-  if (/^www\./i.test(raw)) {
-    const href = `https://${raw}`;
-    return isGenericSearchDestination(href)
-      ? { external: false, href: fallback }
-      : { external: true, href };
-  }
+  if (/^https?:\/\//i.test(raw)) return fullAddress(raw, fallback);
+  if (raw.startsWith('//')) return fullAddress(`https:${raw}`, fallback);
+  if (/^www\./i.test(raw)) return fullAddress(`https://${raw}`, fallback);
   const safePath = raw.replace(/^[\\/]+/, '');
   return { external: false, href: `/${safePath}` };
 };

@@ -60,6 +60,27 @@
               </template>
             </div>
 
+            <!-- Brands: shown when the store has any -->
+            <template v-if="brands.length">
+              <div class="sidebar-divider"></div>
+              <div class="sidebar-section-heading">{{ currentLang === 'ar' ? 'العلامة التجارية' : 'Brand' }}</div>
+              <div class="sidebar-radio-list" data-testid="brand-filter">
+                <label class="sidebar-radio-item" :class="{ active: selectedBrand === null }" data-testid="brand-filter-all" @click="selectBrand(null)">
+                  <div class="radio-main-col">
+                    <span class="custom-radio" :class="{ checked: selectedBrand === null }"><span class="radio-inner-dot" v-if="selectedBrand === null"></span></span>
+                    <span class="radio-title">{{ currentLang === 'ar' ? 'كل العلامات' : 'All brands' }}</span>
+                  </div>
+                </label>
+                <label v-for="brand in brands" :key="brand.id" class="sidebar-radio-item" :class="{ active: selectedBrand === brand.id }" data-testid="brand-filter-item" @click="selectBrand(brand.id)">
+                  <div class="radio-main-col">
+                    <span class="custom-radio" :class="{ checked: selectedBrand === brand.id }"><span class="radio-inner-dot" v-if="selectedBrand === brand.id"></span></span>
+                    <span class="radio-title">{{ brandName(brand, currentLang) }}</span>
+                  </div>
+                  <span class="radio-counter">({{ brand.products_count ?? 0 }})</span>
+                </label>
+              </div>
+            </template>
+
             <div class="sidebar-divider"></div>
 
             <!-- Additional Options Checkboxes Section -->
@@ -94,7 +115,8 @@
 <script setup>
 import { toRefs } from 'vue';
 import FilterSheet from '../../../components/FilterSheet.vue';
-const props = defineProps({ open: { type: Boolean, default: false }, activeCount: { type: Number, default: 0 }, resultsCount: { type: Number, default: 0 }, resultsLoading: { type: Boolean, default: false }, loading: { type: Boolean, default: false }, categories: { type: Array, default: () => [] }, selectedCategory: { type: [Number, String], default: null }, totalAllCount: { type: Number, default: 0 }, currentLang: { type: String, required: true }, inStockOnly: { type: Boolean, default: false }, hasDiscountOnly: { type: Boolean, default: false }, localized: { type: Function, required: true }, selectCategory: { type: Function, required: true }, toggleInStock: { type: Function, required: true }, toggleDiscount: { type: Function, required: true } });
+import { brandName } from '../../../domain/brand/siteBrand';
+const props = defineProps({ brands: { type: Array, default: () => [] }, selectedBrand: { type: [Number, String], default: null }, selectBrand: { type: Function, default: () => {} }, open: { type: Boolean, default: false }, activeCount: { type: Number, default: 0 }, resultsCount: { type: Number, default: 0 }, resultsLoading: { type: Boolean, default: false }, loading: { type: Boolean, default: false }, categories: { type: Array, default: () => [] }, selectedCategory: { type: [Number, String], default: null }, totalAllCount: { type: Number, default: 0 }, currentLang: { type: String, required: true }, inStockOnly: { type: Boolean, default: false }, hasDiscountOnly: { type: Boolean, default: false }, localized: { type: Function, required: true }, selectCategory: { type: Function, required: true }, toggleInStock: { type: Function, required: true }, toggleDiscount: { type: Function, required: true } });
 const emit = defineEmits(['close', 'reset']);
-const { loading, categories, selectedCategory, totalAllCount, currentLang, inStockOnly, hasDiscountOnly, localized, selectCategory, toggleInStock, toggleDiscount } = toRefs(props);
+const { brands, selectedBrand, selectBrand, loading, categories, selectedCategory, totalAllCount, currentLang, inStockOnly, hasDiscountOnly, localized, selectCategory, toggleInStock, toggleDiscount } = toRefs(props);
 </script>

@@ -210,6 +210,15 @@
                   <span class="info-label">{{ t('profile.mobile') }}</span>
                   <span class="info-value phone-ltr" dir="ltr">{{ displayUserPhone }}</span>
                 </div>
+
+                <!-- Line -->
+                <div class="info-divider"></div>
+
+                <!-- row-birth-date -->
+                <div class="info-row" data-testid="profile-birth-date">
+                  <span class="info-label">{{ t('profile.birth_date') }}</span>
+                  <span class="info-value" dir="ltr">{{ displayUserBirthDate }}</span>
+                </div>
               </div>
 
               <!-- edit-actions (Aligned to Right in RTL) -->
@@ -257,6 +266,14 @@
                       class="profile-phone-input"
                     />
                     <span v-if="phoneError" class="personal-info-error" data-testid="profile-phone-error">{{ phoneError }}</span>
+                  </div>
+
+                  <div class="info-divider"></div>
+
+                  <div class="info-row-edit" :class="{ 'has-error': birthDateError }">
+                    <label class="info-label" for="profile-birth-date">{{ t('profile.birth_date') }}</label>
+                    <input id="profile-birth-date" type="date" v-model="form.birth_date" :max="todayIso" class="personal-info-input" dir="ltr" autocomplete="bday" :aria-invalid="Boolean(birthDateError)" />
+                    <span v-if="birthDateError" class="personal-info-error" data-testid="profile-birth-date-error">{{ birthDateError }}</span>
                   </div>
                 </div>
 
@@ -733,11 +750,20 @@
                       <CurrencyText class="riyal-icon-red currency-text" aria-hidden="true" style="font-size: 12px" />
                     </div>
                   </div>
+
+                  <!-- Row 4: VAT (only when it was charged), worded as on checkout -->
+                  <div v-if="orderSummaryRows.vat" class="summary-item-row" data-testid="order-vat-row">
+                    <span class="summary-item-label">{{ locale === 'ar' ? 'ضريبة القيمة المضافة' : 'VAT' }}<template v-if="orderTaxRate"> ({{ orderTaxRate }}{{ locale === 'ar' ? '٪' : '%' }})</template></span>
+                    <div class="summary-item-val">
+                      <span class="price-num">{{ selectedOrderDetails.tax }}</span>
+                      <CurrencyText class="riyal-icon-dark currency-text" aria-hidden="true" style="font-size: 12px" />
+                    </div>
+                  </div>
                 </div>
 
                 <div class="card-divider-line"></div>
 
-                <!-- Row 4: Grand Total -->
+                <!-- Grand Total -->
                 <div class="summary-total-row">
                   <span class="summary-total-label">{{ t('profile.final_total') }}</span>
                   <div class="summary-total-val">
@@ -1418,7 +1444,7 @@ import { cartState } from '../../../store/cart'
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue'
 import { orderItemChoices, parseCancelReason, parseOrderOptions } from '../../../domain/order/orderOptions'
 import { summaryRows } from '../../../domain/cart/summaryRows.js'
-import { localizeApiMessage, apiErrorText } from '../../../utils/apiMessages.js'
+import { localizeApiMessage, apiErrorText, readableMessage } from '../../../utils/apiMessages'
 
 const route = useRoute()
 const router = useRouter()
@@ -1539,7 +1565,7 @@ const viewOrderDetails = (order) => {
 }
 
 // Form State
-const form = reactive({ name: '', email: '', phone: '', country: 'JO', rawCountryCode: 'JO' })
+const form = reactive({ name: '', email: '', phone: '', birth_date: '', country: 'JO', rawCountryCode: 'JO' })
 const showPasswordForm = ref(false)
 const showChangePasswordModal = ref(false)
 const isEditingProfile = ref(false)
@@ -1552,6 +1578,19 @@ const showConfirmPassword = ref(false)
 const displayUserName = computed(() => form.name || authState.user?.name || authState.user?.full_name || '')
 const displayUserEmail = computed(() => form.email || authState.user?.email || '')
 const displayUserPhone = computed(() => form.phone || authState.user?.phone || authState.user?.phone_number || '')
+
+// The API stores the day as "YYYY-MM-DD" (the mobile app sends the same), sometimes with a time after it.
+const toBirthDay = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''))
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : ''
+}
+const todayIso = new Date().toISOString().slice(0, 10)
+const birthDateError = ref('')
+watch(() => form.birth_date, () => { birthDateError.value = '' })
+const displayUserBirthDate = computed(() => {
+  const day = toBirthDay(authState.user?.birth_date) || toBirthDay(form.birth_date)
+  return day || t('profile.not_set')
+})
 
 // Phone edit state: country selector (flag + dial code) and the national number
 const phoneCountry = ref('JO')
@@ -1660,9 +1699,9 @@ const handleSavePassword = async () => {
   } catch (err) {
     const msg = err.response?.data?.message || err.message || t('profile.pw_save_failed')
     if (msg.toLowerCase().includes('current') || msg.includes('حالية')) {
-      passErrors.current = msg
+      passErrors.current = readableMessage(msg, locale.value, t('profile.pw_save_failed'))
     } else {
-      passErrors.new = msg
+      passErrors.new = readableMessage(msg, locale.value, t('profile.pw_save_failed'))
     }
   } finally {
     loadingData.value = false
@@ -1676,7 +1715,11 @@ const handleUpdateProfile = async () => {
   nameError.value = name.length >= 2 ? '' : (ar ? 'يرجى إدخال الاسم الكامل' : 'Please enter your full name')
   emailError.value = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? '' : (ar ? 'يرجى إدخال بريد إلكتروني صحيح' : 'Please enter a valid email address')
   phoneError.value = validatePhoneByCountry(phoneLocal.value, phoneCountry.value, ar ? 'ar' : 'en') || ''
-  if (nameError.value || emailError.value || phoneError.value) return
+  const birthDay = toBirthDay(form.birth_date)
+  birthDateError.value = form.birth_date && (!birthDay || birthDay > todayIso)
+    ? (ar ? 'يرجى إدخال تاريخ ميلاد صحيح' : 'Please enter a valid date of birth')
+    : ''
+  if (nameError.value || emailError.value || phoneError.value || birthDateError.value) return
   form.phone = joinPhone(phoneCountry.value, phoneLocal.value)
   await updateProfile()
   isEditingProfile.value = false
@@ -1815,8 +1858,11 @@ const selectedOrderDetails = ref(null)
 // An order's shipping and discount lines are shown only when they cost something.
 const orderSummaryRows = computed(() => summaryRows({
   discount: selectedOrderDetails.value?.discount,
+  tax: selectedOrderDetails.value?.tax,
   shipping: selectedOrderDetails.value?.shipping,
 }))
+// The rate the order was charged at, as the server saved it (nothing when it did not).
+const orderTaxRate = computed(() => Number(selectedOrderDetails.value?.raw?.tax_rate) || 0)
 const isViewingInvoiceDetails = ref(false)
 
 const getOrderStatusMeta = (status) => {
@@ -2156,6 +2202,7 @@ watch(() => authState.user, (u) => {
   if (u) {
     form.name = u.name || u.full_name || ''
     form.email = u.email || ''
+    form.birth_date = toBirthDay(u.birth_date)
     
     // Map country code to uppercase capital country name
     const countryMap = {
@@ -2253,7 +2300,7 @@ const updateProfile = async () => {
     authState.user = updatedUser
     dialog.alert(t('profile.update_success'), { type: 'success', title: t('profile.personal_info') })
   } catch (err) {
-    dialog.alert(err.response?.data?.message || t('profile.update_failed'), { type: 'error', title: t('profile.personal_info') })
+    dialog.alert(readableMessage(err.response?.data?.message, locale.value, t('profile.update_failed')), { type: 'error', title: t('profile.personal_info') })
   } finally {
     loadingData.value = false
   }
@@ -2267,7 +2314,7 @@ const changePassword = async () => {
     showPasswordForm.value = false
     Object.assign(passForm, { password: '', password_confirmation: '' })
   } catch (err) {
-    dialog.alert(err.response?.data?.message || t('profile.password_change_failed'), { type: 'error', title: t('profile.change_password') })
+    dialog.alert(readableMessage(err.response?.data?.message, locale.value, t('profile.password_change_failed')), { type: 'error', title: t('profile.change_password') })
   } finally {
     loadingData.value = false
   }
@@ -2334,7 +2381,7 @@ const saveAddress = async (payload) => {
 
     showAddressModal.value = false
   } catch (err) {
-    dialog.alert(err.response?.data?.message || t('profile.address_save_failed'), { type: 'error', title: t('profile.addresses') })
+    dialog.alert(readableMessage(err.response?.data?.message, locale.value, t('profile.address_save_failed')), { type: 'error', title: t('profile.addresses') })
   } finally {
     loadingData.value = false
   }
@@ -2431,14 +2478,14 @@ const submitReturnRequest = async () => {
     showReturnForm.value = false
     resetReturnItemSelection()
     fetchData()
-    dialog.alert(res?.data?.message || res?.message || t('profile.return_request_submitted'), {
+    dialog.alert(readableMessage(res?.data?.message || res?.message, locale.value, t('profile.return_request_submitted')), {
       type: 'success',
       title: t('profile.return_request'),
     })
   } catch (err) {
     console.error('Return request error:', err)
     console.error('Error response:', err.response?.data)
-    dialog.alert(apiErrorText(err, locale.value) || err.message || t('profile.send_request_failed'), {
+    dialog.alert(apiErrorText(err, locale.value) || t('profile.send_request_failed'), {
       type: 'error',
       title: t('profile.return_request'),
     })
@@ -2971,8 +3018,8 @@ const getImageUrl = (i) => {
 }
 
 .sidebar-badge {
-  background: #EF4444;
-  color: #FFFFFF;
+  background: var(--color-brand-primary, #111827);
+  color: var(--color-brand-contrast, #FFFFFF);
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 10px;
@@ -5552,8 +5599,14 @@ html[dir="ltr"] .country-readonly-input {
 }
 
 .mobile-tab-badge.danger {
-  background: #ef4444;
-  color: #ffffff;
+  background: var(--color-brand-primary, #111827);
+  color: var(--color-brand-contrast, #ffffff);
+}
+
+/* On the open tab, which is itself in the brand colour, the count is inverted so it stays readable. */
+.mobile-tab-btn.active .mobile-tab-badge.danger {
+  background: var(--color-brand-contrast, #ffffff);
+  color: var(--color-brand-primary, #111827);
 }
 
 /* Mobile Responsive */

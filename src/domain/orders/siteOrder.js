@@ -186,6 +186,7 @@ export const toSiteOrder = (raw) => {
     discount: money(order.discount),
     shipping: money(order.shipping_cost),
     tax: money(order.tax_amount),
+    tax_rate: money(order.tax_rate),
     total_amount: money(order.total_amount),
     total: money(order.total_amount),
     items,
