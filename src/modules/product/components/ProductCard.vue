@@ -66,7 +66,6 @@
     <div class="product-info">
       <span class="origin-tag">{{ displayCategory }}</span>
       
-      <span v-if="brandText" class="product-card-brand" dir="auto" data-testid="card-brand">{{ brandText }}</span>
       <h3 class="product-name" dir="auto" :title="productName">{{ productName }}</h3>
       
       <div class="product-divider"></div>
@@ -106,7 +105,6 @@ import { useLocalized } from '../../../composables/useLocalized';
 import { formatPrice } from '../../../utils/price';
 import bagIcon from '../../../assets/card-bag.svg';
 import WishlistHeart from '../../../components/WishlistHeart.vue';
-import { brandName, productBrand } from '../../../domain/brand/siteBrand';
 import { markImageSeen, wasImageSeen } from '../../../utils/seenImages';
 
 const props = defineProps({
@@ -279,12 +277,9 @@ const secondaryImageUrl = computed(() => {
   }
   return null;
 });
-
- 
-// The brand's name above the product name (nothing for a product without a brand).
-const brandText = computed(() => brandName(productBrand(props.product), currentLang.value));
 </script>
 
-<style src="../styles/product-card.css" scoped>.product-card-brand { display: block; font-size: 12px; font-weight: 700; color: #777; margin-bottom: 2px; }
+<style src="../styles/product-card.css" scoped></style>
+<style scoped>
 .badge-buyget { white-space: normal; max-width: 160px; line-height: 1.4; }
 </style>

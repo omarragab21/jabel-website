@@ -18,13 +18,16 @@
 .brands-section .brands-all-link { font-weight: 700; font-size: 14px; color: inherit; text-decoration: underline; white-space: nowrap; }
 .brand-skeleton { flex: 0 0 auto; width: 168px; height: 140px; border-radius: 16px; }
 
-.brands-page { padding-bottom: 0; }
+/* .products-page around it already clears the fixed header (and shrinks it on
+   small screens): no top padding of its own, or the gap doubles. */
+.brands-page { padding-top: 0; padding-bottom: 80px; }
+.brands-page .mockup-title-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 0; }
 .brands-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; margin-top: 20px; }
 .brands-state { text-align: center; padding: 48px 12px; color: #666; }
 .brands-state button { margin-top: 12px; padding: 8px 18px; border-radius: 10px; border: 1px solid #ccc; background: #fff; cursor: pointer; font-family: inherit; }
-.brands-search { width: 100%; max-width: 360px; margin-top: 0; padding: 10px 14px; border: 1px solid #e2e2e2; border-radius: 10px; font-family: inherit; font-size: 14px; }
+.brands-search { width: 100%; max-width: 360px; margin-top: 20px; padding: 10px 14px; border: 1px solid #e2e2e2; border-radius: 10px; font-family: inherit; font-size: 14px; }
 
-.brand-banner { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin: 12px 0 4px; background: #fff; border: 1px solid #ececec; border-radius: 16px; }
+.brand-banner { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin: 0 0 20px; background: #fff; border: 1px solid #ececec; border-radius: 16px; }
 .brand-banner img { width: 72px; height: 72px; object-fit: contain; flex: 0 0 auto; }
 .brand-banner-text { min-width: 0; }
 .brand-banner-name { font-weight: 800; font-size: 18px; margin: 0; }
@@ -33,5 +36,11 @@
 .product-brand-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: inherit; text-decoration: none; border: 1px solid #e5e5e5; border-radius: 999px; padding: 3px 12px 3px 10px; }
 .product-brand-link:hover { background: #f6f6f6; }
 .product-brand-link img { width: 18px; height: 18px; object-fit: contain; }
-.product-card-brand { display: block; font-size: 12px; font-weight: 700; color: #777; margin-bottom: 2px; }
-@media (max-width: 600px) { .brand-card { width: 140px; padding: 14px 10px; } .brand-skeleton { width: 140px; } }
+@media (max-width: 600px) {
+  .brand-card { width: 140px; padding: 14px 10px; }
+  .brand-skeleton { width: 140px; }
+  /* The brands page: two cards a row that fill the width (the strip keeps 140px). */
+  .brands-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .brand-card.brand-card--wide { width: auto; }
+  .brands-search { max-width: none; }
+}
