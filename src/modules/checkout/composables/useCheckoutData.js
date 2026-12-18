@@ -1,4 +1,4 @@
-import { computed, onUnmounted } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import settingsService from '../../../services/settingsService';
 import { booleanSetting, firstSetting, numericSetting, settingsToObject, vatPercentage } from '../../../utils/siteSettings';
 import { profileService } from '../../profile/services/profileService';
@@ -27,6 +27,9 @@ export function useCheckoutData({
   } = state;
 
   const displayAddresses = computed(() => savedAddresses.value || []);
+  // QA V4 2026-12-18 (item 01): true once the shipping / VAT settings came from the server in this visit. Without them
+  // the page priced shipping with its built-in 0 and sent shipping_cost: 0 with the order.
+  const settingsFromServer = ref(false);
 
   const fetchCityShippingRate = async (cityId) => {
     if (!cityId || !settings.value.enable_city_shipping) {
@@ -143,6 +146,7 @@ export function useCheckoutData({
       // VAT and shipping decide the total: always fetch the current values with a generous timeout.
       const response = await settingsService.getSettings({ retries: 1, cache: false, timeout: 10000 });
       applySiteSettings(response);
+      settingsFromServer.value = true;
     } catch (error) {
       // Keep the seeded/store settings when the public settings endpoint is unavailable.
       console.warn('Checkout settings unavailable; using checkout defaults', error?.message);
@@ -184,6 +188,7 @@ export function useCheckoutData({
     switchToNewAddress,
     fetchUserData,
     fetchSettings,
+    settingsFromServer,
     fetchCityShippingRate,
     fetchWalletBalance,
     handlePageShow,

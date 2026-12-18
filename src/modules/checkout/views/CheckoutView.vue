@@ -722,6 +722,7 @@ const {
   switchToNewAddress,
   fetchUserData,
   fetchSettings,
+  settingsFromServer,
   fetchCityShippingRate,
   fetchWalletBalance,
   handlePageShow,
@@ -1197,6 +1198,12 @@ const confirmOrder = async () => {
   checkoutStockError.value = null;
   orderSubmitting.value = true;
   try {
+    // The shipping cost and VAT must be the shop's current values, not the page's defaults (QA V4 item 01).
+    if (!settingsFromServer.value) await fetchSettings();
+    if (!settingsFromServer.value) {
+      dialog.alert(L('تعذّر تحميل تكلفة الشحن الحالية، لذلك لم يُرسل الطلب. تأكد من اتصالك وحاول مرة أخرى.', 'The current shipping cost could not be loaded, so the order was not placed. Check your connection and try again.'), { type: 'error' });
+      return;
+    }
     const orderData = buildOrderData();
 
     if (effectivePaymentMethod.value === 'card') {

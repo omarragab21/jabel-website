@@ -17,7 +17,43 @@ const NAVIGATION_TIMEOUT_MS = 4000;
 const HASHED_ASSET = /^\/assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|ttf|png|jpe?g|webp|avif|svg|gif)$/;
 const EXTERNAL_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'backend-tijara-plus-stage.be-kite.com'];
 
-self.addEventListener('install', () => self.skipWaiting());
+// QA V4 2026-12-18 (item 26): with no connection, reloading a page showed the browser's own error screen, because
+// the page and its scripts were only cached on a later visit. The worker now stores the app shell and the files it
+// loads as soon as it installs, so the store opens offline and shows its own "no connection" state.
+const precacheShell = async () => {
+  const response = await fetch('/', { cache: 'no-cache' });
+  if (!response.ok || !(response.headers.get('content-type') || '').includes('text/html')) return;
+  const html = await response.clone().text();
+  await (await caches.open(PAGE_CACHE)).put('/index.html', response);
+  const assets = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]))]
+    .filter((path) => HASHED_ASSET.test(path));
+  const statics = await caches.open(STATIC_CACHE);
+  await Promise.all(assets.map((path) => statics.add(path).catch(() => {})));
+};
+
+// Last resort when there is no network and no cached shell yet: a small page of our own instead of the browser's.
+const offlinePage = () => new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لا يوجد اتصال</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;background:#f8fafc;color:#0f172a;text-align:center}main{padding:32px;max-width:420px}h1{font-size:20px;margin:0 0 8px}p{margin:0 0 20px;color:#64748b;line-height:1.6}button{border:0;border-radius:8px;padding:12px 24px;background:#267B00;color:#fff;font:700 14px inherit;cursor:pointer}</style></head>
+<body><main><h1>لا يوجد اتصال بالإنترنت</h1><p>تأكد من اتصالك بالإنترنت ثم أعد المحاولة.<br><span dir="ltr">No internet connection. Check your connection and try again.</span></p><button onclick="location.reload()">إعادة المحاولة · Retry</button></main></body></html>`, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+// The page that was open while the worker installed loaded its scripts before the worker could see them; it sends
+// their addresses so the same page also opens offline.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'cache-assets' || !Array.isArray(event.data.urls)) return;
+  const paths = event.data.urls
+    .map((raw) => { try { return new URL(raw, self.location.origin); } catch { return null; } })
+    .filter((url) => url && url.origin === self.location.origin && HASHED_ASSET.test(url.pathname))
+    .map((url) => url.pathname)
+    .slice(0, 200);
+  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => Promise.all(paths.map(async (path) => {
+    if (!(await cache.match(path))) await cache.add(path).catch(() => {});
+  }))));
+});
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(precacheShell().catch(() => {}));
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -137,7 +173,11 @@ const networkFirstPage = async (event) => {
   } catch {
     const shell = await cache.match('/index.html');
     if (shell) return shell;
-    return fetch(event.request);
+    try {
+      return await fetch(event.request);
+    } catch {
+      return offlinePage();
+    }
   }
 };
 

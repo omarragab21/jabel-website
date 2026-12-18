@@ -127,6 +127,12 @@ export const useProfileStore = defineStore('profileFeature', {
       return profileService.deleteAddress(id);
     },
 
+    // The list as the server has it, after any change (ids, the default flag), so a reload shows the same thing.
+    async refreshAddresses() {
+      this.addressesList = await profileService.getAddresses();
+      return this.addressesList;
+    },
+
     createReturn(payload) {
       return profileService.createReturn(payload);
     },

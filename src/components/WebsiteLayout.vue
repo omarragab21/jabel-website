@@ -203,6 +203,7 @@
 
     <main class="main-content">
       <router-view />
+      <OfflineBanner />
     </main>
 
     <!-- Global Components -->
@@ -347,6 +348,7 @@ import JabalAssistant from './assistant/JabalAssistant.vue';
 import PushPrompt from './PushPrompt.vue';
 import CouponDialog from './CouponDialog.vue';
 import AppDialog from './AppDialog.vue';
+import OfflineBanner from './OfflineBanner.vue';
 import WebsiteSearchModal from './WebsiteSearchModal.vue';
 import HeaderSearch from './HeaderSearch.vue';
 import { isOfferActive } from '../modules/product/composables/useOffers';
@@ -1483,6 +1485,16 @@ html[dir="rtl"] .header-nav-icons .wishlist-link { order: 3; }
   justify-content: center;
   text-align: center;
   pointer-events: none;
+}
+
+/* QA V4 2026-12-18 (item 23): search, cart, account and menu were 38 × 38 on phones and tablets; 44 × 44 is the touch
+   target size. The icons keep their size, only the tappable area grows. */
+@media (max-width: 1024px) {
+  .icon-btn.icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
 }
 
 @media (max-width: 1024px) {

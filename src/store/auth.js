@@ -110,6 +110,15 @@ export const authActions = {
     window.location.href = '/';
   },
 
+  /**
+   * Delete the signed-in customer's account: DELETE /v1/website/account with the password as confirmation
+   * (QA V4 2026-12-18, item 12; the old DELETE /profile answers 405). On success the session is cleared here.
+   */
+  async deleteAccount(password) {
+    await api.delete('/v1/website/account', { data: { password } });
+    this._clearSession();
+  },
+
   // ─── Private Helpers ────────────────────────────────────────────────────────
   _setSession(token, user, remember = true) {
     authState.token = token;

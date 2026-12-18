@@ -19,5 +19,10 @@ export const registerServiceWorker = () => {
 
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // Hand the worker the scripts and styles this page already loaded, so it opens offline too (QA V4 item 26).
+    navigator.serviceWorker.ready.then((registration) => {
+      const urls = performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/assets/'));
+      registration.active?.postMessage({ type: 'cache-assets', urls });
+    }).catch(() => {});
   });
 };

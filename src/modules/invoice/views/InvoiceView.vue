@@ -18,7 +18,7 @@
     </div>
 
     <div class="invoice-main" v-else-if="order">
-      <div class="invoice-card">
+      <div id="invoice-card" ref="invoiceCard" class="invoice-card">
 
         <!-- Header: title + numbers, brand -->
         <div class="invoice-head">
@@ -114,11 +114,12 @@
           {{ t('invoice.print_invoice') }}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         </button>
-        <button class="btn-download" type="button" @click="printInvoice">
-          {{ t('invoice.download_invoice') }}
+        <button class="btn-download" type="button" data-testid="invoice-download" :disabled="downloading" :aria-busy="downloading" @click="downloadInvoice">
+          {{ downloading ? t('invoice.downloading') : t('invoice.download_invoice') }}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M5 21h14"/></svg>
         </button>
       </div>
+      <p v-if="downloadError" class="invoice-download-error" role="alert">{{ t('invoice.download_failed') }}</p>
     </div>
 
     <div v-else class="error-state">
@@ -129,7 +130,7 @@
 </template>
 
 <script>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -144,6 +145,7 @@ import { invoiceTaxRate } from '../../../domain/orders/siteOrder'
 import PriceText from '../../../components/PriceText.vue'
 import { useInvoiceStore } from '../store/invoiceStore'
 import { orderItemChoices, parseOrderOptions } from '../../../domain/order/orderOptions'
+import { downloadElementAsPdf, invoiceFileName } from '../../../utils/invoicePdf'
 
 export default {
   name: 'InvoiceView',
@@ -360,6 +362,24 @@ export default {
       printWindow.print()
     }
 
+    // "Download" saves a real PDF file of the invoice card; "Print" keeps the browser print window.
+    const invoiceCard = ref(null)
+    const downloading = ref(false)
+    const downloadError = ref(false)
+    const downloadInvoice = async () => {
+      if (downloading.value) return
+      downloading.value = true
+      downloadError.value = false
+      try {
+        await downloadElementAsPdf(invoiceCard.value, invoiceFileName(orderRef.value))
+      } catch (error) {
+        console.error('Invoice PDF failed', error)
+        downloadError.value = true
+      } finally {
+        downloading.value = false
+      }
+    }
+
     const goBack = () => {
       router.back()
     }
@@ -381,6 +401,10 @@ export default {
       siteName,
       currency,
       printInvoice,
+      invoiceCard,
+      downloading,
+      downloadError,
+      downloadInvoice,
       goBack,
       t,
       locale,
@@ -494,6 +518,8 @@ export default {
 .btn-print:hover { background: #F8FAFC; }
 .btn-download { background: var(--color-brand-primary, #267B00); color: var(--color-brand-contrast, #fff); border: 1.5px solid var(--color-brand-primary, #267B00); }
 .btn-download:hover { background: var(--color-button-hover, var(--color-brand-primary, #267B00)); transform: translateY(-1px); }
+.btn-download:disabled { opacity: 0.7; cursor: progress; transform: none; }
+.invoice-download-error { margin: 8px 0 0; color: #B91C1C; font-size: 14px; }
 .btn-download:active { background: var(--color-button-active, var(--color-brand-primary, #267B00)); }
 
 .loading-state, .error-state {

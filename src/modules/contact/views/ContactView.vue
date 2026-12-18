@@ -406,6 +406,28 @@ onUnmounted(() => {
   if (cooldownTimer) clearInterval(cooldownTimer);
 });
 
+const contactErrorText = (err, lang) => {
+  const ar = lang === 'ar';
+  const status = Number(err?.response?.status) || 0;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (offline || (!status && !err?.response)) {
+    return ar
+      ? 'لا يوجد اتصال بالإنترنت. تأكد من الاتصال ثم أعد الإرسال، رسالتك ما زالت في النموذج.'
+      : 'No internet connection. Check your connection and send again; your message is still in the form.';
+  }
+  if (status === 422 || status === 400) {
+    return ar
+      ? 'تعذّر إرسال الرسالة، يرجى التحقق من البيانات والمحاولة مرة أخرى.'
+      : 'The message could not be sent. Please check your details and try again.';
+  }
+  if (status === 429) {
+    return ar ? 'أرسلت رسائل كثيرة خلال وقت قصير، حاول بعد قليل.' : 'Too many messages in a short time, please try again shortly.';
+  }
+  return ar
+    ? 'الخدمة غير متاحة مؤقتاً ولم تُرسل رسالتك. حاول مرة أخرى بعد قليل، أو تواصل معنا عبر الهاتف أو واتساب.'
+    : 'The service is temporarily unavailable and your message was not sent. Please try again shortly, or reach us by phone or WhatsApp.';
+};
+
 const handleSubmit = async () => {
   successMsg.value = '';
   errorMsg.value = '';
@@ -441,9 +463,9 @@ const handleSubmit = async () => {
   } catch (err) {
     console.error('Contact submission error', err);
     // The server's message is English and technical (e.g. "Validation error."), so the page shows its own text.
-    errorMsg.value = currentLang.value === 'ar'
-      ? 'حدث خطأ أثناء إرسال الرسالة، يرجى التحقق من البيانات والمحاولة مرة أخرى.'
-      : 'An error occurred while sending your message. Please check your details and try again.';
+    // QA V4 2026-12-18 (item 26): a server failure (500) or a lost connection used to ask the visitor to check
+    // their details. Now the text says what happened; the form keeps what was typed.
+    errorMsg.value = contactErrorText(err, currentLang.value);
   } finally {
     isSubmitting.value = false;
   }

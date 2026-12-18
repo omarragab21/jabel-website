@@ -230,6 +230,17 @@
                   {{ t('profile.change_password') }}
                 </button>
               </div>
+
+              <!-- QA V4 2026-12-18 (item 12): delete the account (DELETE /v1/website/account, password confirmed). -->
+              <div class="delete-account-zone">
+                <div>
+                  <strong>{{ t('profile.delete_account') }}</strong>
+                  <p>{{ t('profile.delete_account_hint') }}</p>
+                </div>
+                <button type="button" class="btn-delete-account" data-testid="delete-account-open" @click="showDeleteAccount = true">
+                  {{ t('profile.delete_account') }}
+                </button>
+              </div>
             </div>
 
             <!-- Edit Profile Mode -->
@@ -1313,6 +1324,8 @@
       </div>
     </div>
 
+    <DeleteAccountDialog v-if="showDeleteAccount" @close="showDeleteAccount = false" />
+
     <!-- Add / Edit Address Modal (shared with the checkout "add new address" tab) -->
     <AddressModal
       v-if="showAddressModal"
@@ -1424,6 +1437,7 @@ import { formatPrice as formatPriceBase, formatPriceHtml } from '../../../utils/
 import PriceText from '../../../components/PriceText.vue'
 import PasswordEyeIcon from '../../../components/PasswordEyeIcon.vue'
 import AddressModal from '../../../components/AddressModal.vue'
+import DeleteAccountDialog from '../components/DeleteAccountDialog.vue'
 import PhoneCountryInput from '../../../components/PhoneCountryInput.vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -1467,6 +1481,7 @@ const sellerName = computed(() => String(getSetting(locale.value === 'ar' ? 'sit
 const sellerPhone = computed(() => String(getSetting('support_phone') || getSetting('phone_number') || getSetting('site_contact_phone') || ''))
 const sellerEmail = computed(() => String(getSetting('support_email') || getSetting('email') || ''))
 const dialog = useDialog()
+const showDeleteAccount = ref(false)
 
 // Tabs Handling
 const PROFILE_TABS = ['overview', 'orders', 'addresses', 'wishlist', 'notifications', 'info', 'returns']
@@ -1739,15 +1754,18 @@ const localizedCountryName = computed(() => {
 });
 
 const selectDefaultAddress = async (addr) => {
+  const before = addressesList.value.map(a => ({ id: a.id, is_default: a.is_default }))
   addressesList.value.forEach(a => {
     a.is_default = (a.id === addr.id)
   })
+  if (!authState.token) return
   try {
-    if (authState.token) {
-      await profileStore.setDefaultAddress(addr.id)
-    }
+    await profileStore.setDefaultAddress(addr.id)
   } catch (e) {
     console.error('Failed to update default address:', e)
+    // Put the old default back so the page does not claim a change the server did not make.
+    addressesList.value.forEach(a => { a.is_default = Boolean(before.find(b => b.id === a.id)?.is_default) })
+    dialog.alert(t('profile.address_save_failed'), { type: 'error', title: t('profile.addresses') })
   }
 }
 const orderTab = ref('current')
@@ -2336,49 +2354,31 @@ const closeAddressModal = () => {
   showAddressModal.value = false
 }
 
-// The dialog collects the address; saving it (locally and on the API) happens here.
+// The dialog collects the address; saving it happens here.
+// QA V4 2026-12-18 (item 11): a new address used to get a local id (Date.now()) and API errors were swallowed, so
+// deleting it sent an id the server did not know and the address came back after a reload. Signed in, the server is
+// now the source: its answer (with its id) goes into the list, the list is re-read, and a failure is shown.
+const upsertLocal = (address) => {
+  if (address.is_default) addressesList.value.forEach(a => { a.is_default = false })
+  const idx = addressesList.value.findIndex(a => String(a.id) === String(address.id))
+  if (idx !== -1) addressesList.value[idx] = { ...addressesList.value[idx], ...address }
+  else if (address.is_default) addressesList.value.unshift(address)
+  else addressesList.value.push(address)
+}
+
 const saveAddress = async (payload) => {
   loadingData.value = true
   try {
-    if (payload.is_default) {
-      addressesList.value.forEach(a => a.is_default = false)
-    }
-
-    if (isEditAddress.value && editingAddressId.value) {
-      const idx = addressesList.value.findIndex(a => a.id === editingAddressId.value)
-      if (idx !== -1) {
-        addressesList.value[idx] = {
-          ...addressesList.value[idx],
-          ...payload
-        }
-      }
-      if (authState.token) {
-        try {
-          await profileStore.updateAddress(editingAddressId.value, payload)
-        } catch (e) {
-          console.warn('API update address error:', e)
-        }
-      }
+    const editing = isEditAddress.value && editingAddressId.value
+    if (!authState.token) {
+      upsertLocal({ ...(editing ? { id: editingAddressId.value } : { id: `local-${Date.now()}` }), ...payload })
     } else {
-      const newId = Date.now()
-      const newAddr = {
-        id: newId,
-        ...payload
-      }
-      if (payload.is_default) {
-        addressesList.value.unshift(newAddr)
-      } else {
-        addressesList.value.push(newAddr)
-      }
-      if (authState.token) {
-        try {
-          await profileStore.createAddress(payload)
-        } catch (e) {
-          console.warn('API create address error:', e)
-        }
-      }
+      const saved = editing
+        ? await profileStore.updateAddress(editingAddressId.value, payload)
+        : await profileStore.createAddress(payload)
+      upsertLocal({ ...payload, ...(saved || {}), id: saved?.id ?? editingAddressId.value })
+      await profileStore.refreshAddresses().catch(() => {})
     }
-
     showAddressModal.value = false
   } catch (err) {
     dialog.alert(readableMessage(err.response?.data?.message, locale.value, t('profile.address_save_failed')), { type: 'error', title: t('profile.addresses') })
@@ -2389,12 +2389,19 @@ const saveAddress = async (payload) => {
 
 const deleteAddress = async (id) => {
   if (!confirm(t('profile.delete_address_confirm'))) return
-  try {
-    if (authState.token) await profileStore.deleteAddress(id)
-  } catch (err) {
-    console.warn('API delete address error:', err)
+  if (authState.token) {
+    try {
+      await profileStore.deleteAddress(id)
+    } catch (err) {
+      // Already gone on the server (404): drop it here too. Anything else: keep it and say so.
+      if (err?.response?.status !== 404) {
+        dialog.alert(readableMessage(err.response?.data?.message, locale.value, t('profile.address_delete_failed')), { type: 'error', title: t('profile.addresses') })
+        return
+      }
+    }
   }
-  addressesList.value = addressesList.value.filter(a => a.id !== id)
+  addressesList.value = addressesList.value.filter(a => String(a.id) !== String(id))
+  if (authState.token) await profileStore.refreshAddresses().catch(() => {})
 }
 
 const toggleOrder = (id) => {
@@ -5968,6 +5975,35 @@ html[dir="ltr"] .country-readonly-input {
 }
 
 /* edit-actions */
+.delete-account-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 32px;
+  padding: 16px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fff7f7;
+}
+.delete-account-zone strong { display: block; font-size: 15px; color: #991b1b; }
+.delete-account-zone p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; color: #64748b; }
+.btn-delete-account {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  background: #fff;
+  color: #b91c1c;
+  font: 700 14px 'IBM Plex Sans Arabic', sans-serif;
+  cursor: pointer;
+}
+.btn-delete-account:hover { background: #b91c1c; color: #fff; }
+@media (max-width: 640px) {
+  .delete-account-zone { flex-direction: column; align-items: stretch; }
+}
+
 .edit-actions {
   box-sizing: border-box;
   display: flex;
