@@ -7,7 +7,7 @@
       <span class="crumb-sep" aria-hidden="true">›</span>
       <router-link to="/profile?tab=orders">{{ t('invoice.crumb_orders') }}</router-link>
       <span class="crumb-sep" aria-hidden="true">›</span>
-      <router-link to="/profile?tab=orders">{{ t('invoice.crumb_order_details') }} <bdi dir="ltr">#{{ orderRef }}</bdi></router-link>
+      <router-link to="/profile?tab=orders">{{ t('invoice.crumb_order_details') }} <bdi dir="ltr" class="ltr-ref">#{{ orderRef }}</bdi></router-link>
       <span class="crumb-sep" aria-hidden="true">›</span>
       <span class="crumb-current">{{ t('invoice.crumb_invoice') }}</span>
     </nav>
@@ -24,7 +24,7 @@
         <div class="invoice-head">
           <div class="head-title-block">
             <h1 class="head-title">{{ t('invoice.tax_badge') }}</h1>
-            <p class="head-line">{{ t('invoice.invoice_number') }}: <bdi dir="ltr">#{{ orderRef }}</bdi></p>
+            <p class="head-line">{{ t('invoice.invoice_number') }}: <bdi dir="ltr" class="ltr-ref">#{{ orderRef }}</bdi></p>
             <p class="head-line">{{ t('invoice.issue_date') }}: {{ invoiceDate }}</p>
             <p class="head-line">{{ t('invoice.order_status') }}: <span class="head-status">{{ formatOrderStatus(order.status) }}</span></p>
           </div>
@@ -136,6 +136,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useLocalized } from '../../../composables/useLocalized'
 import { useSettings } from '../../../composables/useSettings'
+import { contactEmails, contactPhones } from '../../../domain/site/contactDetails'
 import { authState } from '../../../store/auth'
 import api from '../../../config/axios'
 import { pickCompanyAddress, cleanAddress, pickInvoiceLogo } from '../utils/invoiceParty'
@@ -155,14 +156,14 @@ export default {
     const router = useRouter()
     const { t, locale } = useI18n()
     const { localized } = useLocalized()
-    const { currency, getSetting } = useSettings()
+    const { currency, getSetting, settings: siteSettings } = useSettings()
     const invoiceStore = useInvoiceStore()
     const { order, loading, siteLogo, siteName } = storeToRefs(invoiceStore)
 
     // Seller details come from the dashboard settings only; anything not set there is simply not printed.
     const companyName = computed(() => String(getSetting(locale.value === 'ar' ? 'site_name_ar' : 'site_name_en') || getSetting('site_name') || siteName.value || 'Jabel'))
-    const companyPhone = computed(() => String(getSetting('support_phone') || getSetting('phone_number') || getSetting('site_contact_phone') || ''))
-    const companyEmail = computed(() => String(getSetting('support_email') || getSetting('email') || ''))
+    const companyPhone = computed(() => contactPhones(siteSettings.value).join(' - '))
+    const companyEmail = computed(() => contactEmails(siteSettings.value)[0] || '')
     const companyAddress = computed(() => pickCompanyAddress(getSetting, locale.value))
     const companyTaxId = computed(() => String(getSetting('tax_number') || getSetting('vat_number') || getSetting('tax_id') || ''))
     const logoSrc = computed(() => pickInvoiceLogo(getSetting, '/brand/jabel-logo.png', api.defaults.baseURL))
@@ -305,7 +306,7 @@ export default {
     <div class="head">
       <div>
         <div class="title">${t('invoice.tax_badge')}</div>
-        <div class="line">${t('invoice.invoice_number')}: #${ref}</div>
+        <div class="line">${t('invoice.invoice_number')}: <bdi dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">#${ref}</bdi></div>
         <div class="line">${t('invoice.issue_date')}: ${escapeHtml(invoiceDate.value)}</div>
         <div class="line">${t('invoice.order_status')}: ${escapeHtml(formatOrderStatus(o.status))}</div>
       </div>
@@ -466,6 +467,7 @@ export default {
 .invoice-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .head-title-block { display: flex; flex-direction: column; gap: 6px; }
 .head-title { font-size: 24px; line-height: 36px; font-weight: 700; margin: 0; }
+.ltr-ref { display: inline-block; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
 .head-line { margin: 0; font-size: 12px; line-height: 18px; color: #64748B; }
 .head-status { color: var(--color-brand-primary, #267B00); font-weight: 700; }
 

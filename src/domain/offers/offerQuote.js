@@ -2,17 +2,25 @@
 // site already carry any percentage / amount offer, so what is left to take off is the difference between the site's
 // subtotal and the server's subtotal after offers.
 
+import { addonsPayload, lineAddons } from '../cart/cartAddons.js';
+
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
-/** The cart lines as the API takes them: one line per product, whole quantities. */
+/** The cart lines as the API takes them: one line per product, whole quantities, with the line's add-ons. */
 export const quoteItems = (cartItems = []) => {
-  const quantities = new Map();
+  const lines = new Map();
   cartItems.forEach((item) => {
     const id = Number(item.variant_id ?? item.id);
     if (!Number.isInteger(id) || id <= 0) return;
-    quantities.set(id, (quantities.get(id) || 0) + Math.max(1, Math.floor(Number(item.quantity) || 1)));
+    const addons = addonsPayload(lineAddons(item));
+    const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const existing = lines.get(id);
+    if (existing) {
+      existing.quantity += quantity;
+      if (!existing.addons && addons.length) existing.addons = addons;
+    } else lines.set(id, { product_id: id, quantity, ...(addons.length ? { addons } : {}) });
   });
-  return [...quantities].map(([product_id, quantity]) => ({ product_id, quantity }));
+  return [...lines.values()];
 };
 
 /** The extra amount the server takes off for offers, never below 0 or above the site's subtotal. */

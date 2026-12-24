@@ -18,6 +18,7 @@ export const useProfileStore = defineStore('profileFeature', {
     loadingData: false,
     addressesList: [],
     ordersList: [],
+    ordersFailed: false,
     notificationsList: [],
     returnsList: [],
     countries: [],
@@ -53,6 +54,7 @@ export const useProfileStore = defineStore('profileFeature', {
 
       this.addressesList = addressesResult.status === 'fulfilled' ? addressesResult.value : [];
       this.ordersList = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
+      this.ordersFailed = ordersResult.status !== 'fulfilled';
       this.returnsList = returnsResult.status === 'fulfilled' ? returnsResult.value : [];
       this.notificationsList = customerNotifications(
         this.ordersList,
@@ -78,7 +80,10 @@ export const useProfileStore = defineStore('profileFeature', {
 
     async fetchNotifications({ localized, formatDate }) {
       const [ordersResult, feedResult, returnsResult] = await Promise.allSettled([profileService.getOrders(), profileService.getPublicFeed(), profileService.getReturns()]);
-      if (ordersResult.status === 'fulfilled') this.ordersList = ordersResult.value;
+      if (ordersResult.status === 'fulfilled') {
+        this.ordersList = ordersResult.value;
+        this.ordersFailed = false;
+      }
       if (returnsResult.status === 'fulfilled') this.returnsList = returnsResult.value;
       this.notificationsList = customerNotifications(this.ordersList, feedResult.status === 'fulfilled' ? feedResult.value : [], currentLang(), this.returnsList)
         .map((notification) => normalizeNotification(notification, { localized, formatDate }));
@@ -105,6 +110,13 @@ export const useProfileStore = defineStore('profileFeature', {
 
     changePassword(payload) {
       return profileService.changePassword(payload);
+    },
+
+    /** Cancels an order, then reads the orders again so every list shows its new status. */
+    async cancelOrder(id, reason) {
+      const result = await profileService.cancelOrder(id, reason);
+      try { this.ordersList = await profileService.getOrders(); } catch { /* the next refresh picks it up */ }
+      return result;
     },
 
     submitReview(payload) {

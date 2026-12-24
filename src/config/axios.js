@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { clearCustomerToken, getCustomerToken } from '../utils/customerSession.js';
 import { replaceBrandNameDeep } from '../utils/brandName.js';
+import { isRequestRefused, siteClosedError } from '../domain/site/siteGate.js';
 
 const serverUrl = 'https://backend-tijara-plus-stage.be-kite.com/api';
 const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -94,6 +95,8 @@ api.interceptors.request.use(config => {
   config.headers['X-Request-ID'] = requestId;
   config.timeout = config.timeout ?? getRequestTimeout(config.url);
   const cleanPath = getRequestPath(config);
+  // The site is closed: no request leaves, from any page or script of the site.
+  if (isRequestRefused(cleanPath)) throw siteClosedError(config);
   config.__jabelRequest = {
     requestId,
     startedAt: performanceNow(),

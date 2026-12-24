@@ -1,4 +1,5 @@
 import api from '../../../config/axios';
+import { requireOpenSite } from '../../../services/siteStatusService';
 import { toSiteOrderPayload } from '../../../domain/orders/siteOrder';
 
 export const paymentService = {
@@ -9,7 +10,8 @@ export const paymentService = {
   },
 
   // The order itself goes to the same endpoint as every checkout: POST /v1/website/orders.
-  createFallbackOrder(payload, config) {
+  async createFallbackOrder(payload, config) {
+    await requireOpenSite();
     return api.post('/v1/website/orders', toSiteOrderPayload(payload), config);
   },
 };

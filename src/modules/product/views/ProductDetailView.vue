@@ -94,7 +94,7 @@
             @select-attribute="selectAttribute($event.key, $event.value)"
             @select-option="selectOption($event.group, $event.option)"
             @update:quantity="quantity = $event"
-            @add-to-cart="handleAddToCart"
+            @add-to-cart="handleAddToCart($event)"
           />
         </div>
       </div>

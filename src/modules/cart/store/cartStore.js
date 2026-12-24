@@ -12,6 +12,10 @@ export const useCartStore = defineStore('cartFeature', () => {
     set: (value) => { legacyCartState.items = value; },
   });
   const showModal = computed(() => legacyCartState.showModal);
+  const orderNote = computed(() => legacyCartState.orderNote || '');
+  const setItemNote = (identifier, note) => legacyCartState.setItemNote(identifier, note);
+  const setOrderNote = (note) => legacyCartState.setOrderNote(note);
+  const setLineAddons = (identifier, addons) => legacyCartState.setLineAddons(identifier, addons);
   const couponCode = ref('');
   const couponLoading = ref(false);
   const couponMessage = ref('');
@@ -96,6 +100,10 @@ export const useCartStore = defineStore('cartFeature', () => {
     discountAmount,
     removeItem,
     updateQuantity,
+    orderNote,
+    setItemNote,
+    setOrderNote,
+    setLineAddons,
     applyCoupon,
     removeCoupon,
     restoreCoupon,

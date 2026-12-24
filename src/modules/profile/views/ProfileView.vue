@@ -58,6 +58,10 @@
             <span>{{ t('profile.notifications') || 'الإشعارات' }}</span>
             <span class="mobile-tab-badge danger" v-if="notifCount > 0">{{ notifCount }}</span>
           </router-link>
+          <router-link to="/profile?tab=wallet" class="mobile-tab-btn" :class="{ active: currentTab === 'wallet' }" data-testid="profile-mobile-wallet-tab">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 10h20"/><circle cx="17" cy="14" r="1.5" fill="currentColor"/></svg>
+            <span>{{ t('profile.wallet') || 'المحفظة' }}</span>
+          </router-link>
           <router-link to="/profile?tab=returns" class="mobile-tab-btn" :class="{ active: currentTab === 'returns' }">
             <i class="fas fa-rotate-left" aria-hidden="true"></i>
             <span>{{ t('profile.returns') || 'المرتجعات' }}</span>
@@ -159,8 +163,7 @@
                     <span class="order-num" dir="ltr">{{ order.orderNumber }}</span>
                     <span class="order-date">{{ order.date }}</span>
                     <div class="price-unit">
-                      <span class="price-val price-num">{{ order.total }}</span>
-                      <CurrencyText class="riyal-icon currency-text" aria-hidden="true" style="font-size: 13px" />
+                      <span class="price-val" data-testid="order-total"><PriceText :value="order.totalValue" :currency="currency" /></span>
                     </div>
                     <span class="status-badge" :class="order.statusType">
                       {{ order.statusLabel }}
@@ -490,8 +493,7 @@
                     <div class="price-actions">
                       <span class="price-label">{{ t('profile.total_amount') }}</span>
                       <div class="price-unit">
-                        <span class="price-amount price-num">{{ order.total }}</span>
-                        <CurrencyText class="riyal-symbol currency-text" aria-hidden="true" style="font-size: 15px" />
+                        <span class="price-amount" data-testid="order-total"><PriceText :value="order.totalValue" :currency="currency" /></span>
                       </div>
                     </div>
                   </div>
@@ -650,6 +652,14 @@
                 </p>
               </div>
 
+              <!-- Pending / processing orders can still be cancelled -->
+              <div v-if="canCancelSelectedOrder" class="cancel-order-card" data-testid="order-cancel-card">
+                <p class="cancel-order-note">{{ t('profile.cancel_order_note') }}</p>
+                <button type="button" class="btn-cancel-order" :disabled="cancellingOrder" data-testid="order-cancel-btn" @click="cancelSelectedOrder">
+                  {{ cancellingOrder ? t('profile.cancelling_order') : t('profile.cancel_order') }}
+                </button>
+              </div>
+
               <!-- 3) products-card -->
               <div class="products-card">
                 <div class="products-card-head">
@@ -697,6 +707,12 @@
                         <span v-if="item.choices.length > 1" class="prod-choice-qty" dir="ltr">×{{ choice.quantity }}</span>
                         <SelectedOptionsChips :options="choice.options" compact />
                       </div>
+                      <span v-for="addon in (item.addons || [])" :key="addon.id" class="prod-addon" data-testid="profile-order-item-addon">
+                        <span class="prod-addon-name">{{ addon.name }}</span>
+                        <bdi v-if="addon.total" class="prod-addon-price" dir="ltr">+{{ formatPrice(addon.total) }}</bdi>
+                        <span v-if="addon.text" class="prod-addon-text">«<bdi>{{ addon.text }}</bdi>»</span>
+                      </span>
+                      <span v-if="item.note" class="prod-note" data-testid="profile-order-item-note">{{ locale === 'ar' ? 'ملاحظتك:' : 'Your note:' }} {{ item.note }}</span>
                       <!-- Delivered orders only: rate this product (POST /v1/website/reviews) -->
                       <button
                         v-if="canRateSelectedOrder"
@@ -795,6 +811,7 @@
                     <span class="delivery-detail">{{ t('profile.phone_short') }}: <span class="phone-ltr" dir="ltr">{{ selectedOrderDetails.phone || '—' }}</span></span>
                     <span class="delivery-detail">{{ selectedOrderDetails.address || '—' }}</span>
                     <span class="delivery-detail">{{ t('profile.postal_code') }}: {{ selectedOrderDetails.postalCode || '—' }}</span>
+                    <span v-if="selectedOrderDetails.customerNote" class="delivery-detail delivery-note" data-testid="profile-order-note">{{ locale === 'ar' ? 'ملاحظتك على الطلب:' : 'Your order note:' }} {{ selectedOrderDetails.customerNote }}</span>
                   </div>
                 </div>
 
@@ -869,7 +886,7 @@
                   <div class="invoice-meta-block">
                     <h2 class="invoice-type-title">{{ t('profile.tax_invoice') }}</h2>
                     <span class="invoice-meta-row">{{ t('profile.invoice_number') }}: {{ getInvoiceNumber(activeModalOrder || selectedOrderDetails) || '—' }}</span>
-                    <span class="invoice-meta-row">{{ t('profile.order_number') }}: {{ (activeModalOrder || selectedOrderDetails)?.orderNumber || '—' }}</span>
+                    <span class="invoice-meta-row">{{ t('profile.order_number') }}: <bdi dir="ltr">{{ (activeModalOrder || selectedOrderDetails)?.orderNumber || '—' }}</bdi></span>
                     <span class="invoice-meta-row">{{ t('profile.date') }}: {{ (activeModalOrder || selectedOrderDetails)?.date || '—' }}</span>
                     <span class="invoice-meta-row">{{ t('profile.order_status') }}: {{ (activeModalOrder || selectedOrderDetails)?.statusLabel || '—' }}</span>
                   </div>
@@ -1023,6 +1040,9 @@
             </div>
           </div>
 
+          <!-- Wallet Tab -->
+          <WalletTab v-else-if="currentTab === 'wallet'" class="content-view" />
+
           <!-- Returns Tab -->
           <div v-else-if="currentTab === 'returns'" class="content-view">
              <header class="view-header flex-header">
@@ -1039,13 +1059,14 @@
                 <div class="return-steps">
                   <!-- Step 1: Select Order -->
                   <div class="form-group" v-if="returnStep === 1">
-                    <label>{{ t('profile.choose_order') }}</label>
-                    <select v-model="selectedOrderForReturn" class="custom-select-v2" @change="resetReturnItemSelection">
+                    <label for="return-order-select">{{ t('profile.choose_order') }}</label>
+                    <select id="return-order-select" v-model="selectedOrderForReturn" class="custom-select-v2" data-testid="return-order-select" :disabled="!hasReturnableOrder" :aria-describedby="returnOrdersNote ? 'return-orders-note' : undefined" @change="resetReturnItemSelection">
                       <option :value="null">--- {{ t('profile.choose_delivered_order') }} ---</option>
-                      <option v-for="o in ordersList.filter(o => ['delivered', 'completed'].includes(o.status))" :key="o.id" :value="o">
-                        {{ o.orderNumber || o.order_number }} - {{ o.date || formatDate(o.created_at) }}
+                      <option v-for="{ order: o, eligible } in returnChoices" :key="o.id" :value="o" :disabled="!eligible">
+                        {{ o.orderNumber || o.order_number }} - {{ o.date || formatDate(o.created_at) }}{{ eligible ? '' : ` (${t('profile.return_order_unpaid')})` }}
                       </option>
                     </select>
+                    <p v-if="returnOrdersNote" id="return-orders-note" class="return-help-text" role="status" data-testid="return-orders-note">{{ returnOrdersNote }}</p>
                     <div class="form-actions mt-4">
                       <button class="save-btn" :disabled="!selectedOrderForReturn" @click="returnStep = 2">{{ t('common.next') }}</button>
                       <button class="cancel-btn" @click="showReturnForm = false">{{ t('common.cancel') }}</button>
@@ -1342,7 +1363,7 @@
         <div class="modal-header-row">
           <div class="modal-order-title">
             <h3>{{ t('profile.track_order_path') }}</h3>
-            <span class="modal-order-num">{{ activeModalOrder.orderNumber }}</span>
+            <span class="modal-order-num" dir="ltr">{{ activeModalOrder.orderNumber }}</span>
           </div>
           <button class="close-modal" @click="showOrderTrackingModal = false">&times;</button>
         </div>
@@ -1433,6 +1454,7 @@ import { ref, onMounted, reactive, computed, watch } from 'vue'
 import { openCouponFromLink } from '../../../store/couponDialog'
 import notificationDotIcon from '../../../assets/profile/notification-dot.svg'
 import { PROFILE_SIDEBAR_ITEMS, PROFILE_LOGOUT_ITEM } from '../constants/sidebarMenu'
+import WalletTab from '../components/WalletTab.vue'
 import { formatPrice as formatPriceBase, formatPriceHtml } from '../../../utils/price'
 import PriceText from '../../../components/PriceText.vue'
 import PasswordEyeIcon from '../../../components/PasswordEyeIcon.vue'
@@ -1447,8 +1469,10 @@ import { cleanAddress } from '../../invoice/utils/invoiceParty'
 import { useOffers } from '../../product/composables/useOffers'
 import { useLocalized } from '../../../composables/useLocalized'
 import { useSettings } from '../../../composables/useSettings'
+import { contactEmails, contactPhones } from '../../../domain/site/contactDetails'
 import { useDialog } from '../../../composables/useDialog'
-import { countries as phoneCountries, findCountryByCode, validatePhoneByCountry } from '../../../data/countries'
+import { findCountryByCode, validatePhoneByCountry } from '../../../data/countries'
+import { joinPhone, splitPhone } from '../../../utils/phone'
 import { escapeHtml, sanitizeUrl } from '../../../utils/sanitize'
 import { downloadElementAsPdf, invoiceFileName } from '../../../utils/invoicePdf'
 import { getCustomerToken } from '../../../utils/customerSession'
@@ -1456,7 +1480,8 @@ import { useProfileStore } from '../store/profileStore'
 import WishlistPanel from '../../wishlist/components/WishlistPanel.vue'
 import { cartState } from '../../../store/cart'
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue'
-import { orderItemChoices, parseCancelReason, parseOrderOptions } from '../../../domain/order/orderOptions'
+import { orderItemAddons, orderItemChoices, orderItemNote, parseCancelReason, parseOrderOptions, stripOrderOptions } from '../../../domain/order/orderOptions'
+import { returnOrderChoices, returnOrdersNotice } from '../../../domain/orders/returnEligibility.js'
 import { summaryRows } from '../../../domain/cart/summaryRows.js'
 import { localizeApiMessage, apiErrorText, readableMessage } from '../../../utils/apiMessages'
 
@@ -1469,22 +1494,23 @@ const {
   loadingData,
   addressesList,
   ordersList,
+  ordersFailed,
   notificationsList,
   returnsList,
   countries,
   cities,
 } = storeToRefs(profileStore)
 const { getActiveOfferForProduct, calculateDiscountFromOffer, calculatePriceWithOffer, fetchOffers } = useOffers()
-const { currency, fetchSettings, getSetting } = useSettings()
+const { currency, fetchSettings, getSetting, settings: siteSettings } = useSettings()
 // Seller details on the invoice come from the dashboard settings; whatever is not set is not printed.
 const sellerName = computed(() => String(getSetting(locale.value === 'ar' ? 'site_name_ar' : 'site_name_en') || getSetting('site_name') || t('profile.company_name')))
-const sellerPhone = computed(() => String(getSetting('support_phone') || getSetting('phone_number') || getSetting('site_contact_phone') || ''))
-const sellerEmail = computed(() => String(getSetting('support_email') || getSetting('email') || ''))
+const sellerPhone = computed(() => contactPhones(siteSettings.value).join(' - '))
+const sellerEmail = computed(() => contactEmails(siteSettings.value)[0] || '')
 const dialog = useDialog()
 const showDeleteAccount = ref(false)
 
 // Tabs Handling
-const PROFILE_TABS = ['overview', 'orders', 'addresses', 'wishlist', 'notifications', 'info', 'returns']
+const PROFILE_TABS = ['overview', 'orders', 'addresses', 'wishlist', 'notifications', 'info', 'returns', 'wallet']
 const currentTab = computed(() => (PROFILE_TABS.includes(route.query.tab) ? route.query.tab : 'overview'))
 const currentTabBreadcrumbTitle = computed(() => {
   const isAr = locale.value === 'ar'
@@ -1501,6 +1527,8 @@ const currentTabBreadcrumbTitle = computed(() => {
       return isAr ? 'المرتجعات' : 'Returns'
     case 'wishlist':
       return isAr ? 'المفضلة' : 'Wishlist'
+    case 'wallet':
+      return isAr ? 'المحفظة' : 'Wallet'
     default:
       return ''
   }
@@ -1563,6 +1591,7 @@ const recentOrders = computed(() => {
         orderNumber: o.orderNumber || o.order_number || ('#MG-' + o.id),
         date: o.date || formatDateArabic(o.created_at),
         total: formatPrice(o.total_amount || o.total || 0),
+        totalValue: Number(o.total_amount || o.total || 0),
         statusLabel: formatStatusLabel(st),
         statusType: isComplete ? 'status-completed' : (isCancel ? 'status-cancelled' : 'status-delivering'),
         raw: o
@@ -1617,38 +1646,6 @@ const emailError = ref('')
 watch(() => form.name, () => { nameError.value = '' })
 watch(() => form.email, () => { emailError.value = '' })
 watch(phoneLocal, () => { phoneError.value = '' })
-
-// Split a stored phone ("+9665…", "009665…", "05…") into a country code and the national number
-const splitPhone = (phone, fallbackCountry) => {
-  const fallback = findCountryByCode(fallbackCountry)
-  const raw = String(phone || '').trim()
-  let digits = raw.replace(/\D/g, '')
-  if (!digits) return { country: fallback.code, national: '' }
-
-  const isInternational = raw.startsWith('+') || digits.startsWith('00')
-  if (digits.startsWith('00')) digits = digits.slice(2)
-
-  const dialDigits = (c) => c.dialCode.replace('+', '')
-  const matches = (c) => digits.startsWith(dialDigits(c)) && digits.length > dialDigits(c).length
-  // Without a leading "+" / "00" only trust a dial-code prefix when the number is clearly too long to be local
-  const looksInternational = isInternational || (matches(fallback) && digits.length >= dialDigits(fallback).length + 7)
-  if (!looksInternational) return { country: fallback.code, national: digits }
-
-  // Prefer the user's own country (+1 is shared by several), then the longest matching dial code
-  const candidates = phoneCountries.filter(matches).sort((a, b) => dialDigits(b).length - dialDigits(a).length)
-  const match = (matches(fallback) ? fallback : candidates[0]) || fallback
-  return { country: match.code, national: digits.slice(dialDigits(match).length) }
-}
-
-// "+<dial code><national number>" with any leading trunk zero removed
-const joinPhone = (countryCode, national) => {
-  const country = findCountryByCode(countryCode)
-  const dial = country.dialCode.replace('+', '')
-  let digits = String(national || '').replace(/\D/g, '')
-  if (digits.startsWith('00' + dial)) digits = digits.slice(2 + dial.length)
-  else if (digits.startsWith(dial) && digits.length > dial.length + 6) digits = digits.slice(dial.length)
-  return country.dialCode + digits.replace(/^0+/, '')
-}
 
 const startEditingProfile = () => {
   if (!form.name) form.name = displayUserName.value
@@ -1790,6 +1787,17 @@ const selectedOrderForReturn = ref(null)
 const selectedReturnItems = ref([])
 const returnReason = ref('')
 
+// The delivered orders of the first step; an unpaid one is listed but cannot be chosen (the API refuses it).
+const returnChoices = computed(() => returnOrderChoices(ordersList.value))
+const hasReturnableOrder = computed(() => returnChoices.value.some((choice) => choice.eligible))
+const returnOrdersNote = computed(() => {
+  // The orders are still on their way: nothing to say about them yet.
+  if (loadingData.value && !ordersList.value.length) return ''
+  if (ordersFailed.value) return t('profile.return_orders_load_failed')
+  const notice = returnOrdersNotice(returnChoices.value)
+  return notice ? t(`profile.return_orders_${notice}`) : ''
+})
+
 const getReturnItemKey = (item) => String(item?.order_item_id || item?.orderItemId || item?.id || '')
 
 // Quantity of this order line already covered by a pending/approved/refunded return,
@@ -1853,8 +1861,10 @@ const updateReturnCondition = (item, value) => {
   if (line) line.condition = value || 'opened'
 }
 
+// Another order: what was chosen and written for the previous one goes.
 const resetReturnItemSelection = () => {
   selectedReturnItems.value = []
+  returnReason.value = ''
 }
 
 // Addresses Logic
@@ -1949,6 +1959,8 @@ const allOrdersMapped = computed(() => {
       const mappedItems = items.map(item => ({
         ...item,
         choices: orderItemChoices(item, optionEntries, locale.value),
+        note: orderItemNote(item),
+        addons: orderItemAddons(item),
         name: item.name || item.product?.name || t('profile.product_fallback'),
         unitPrice: formatPrice(item.price || item.unit_price || 0),
         totalPrice: formatPrice(item.total || item.total_price || (Number(item.price || item.unit_price || 0) * (item.quantity || 1))),
@@ -1964,6 +1976,7 @@ const allOrdersMapped = computed(() => {
         productsCountText: formatProductsCount(count),
         subtitle: t('profile.shipping_warranty_included'),
         total: formatPrice(o.total_amount || o.total || 0),
+        totalValue: Number(o.total_amount || o.total || 0),
         canTrack: meta.canTrack,
         items: mappedItems,
         recipientName: authState.user?.name || '',
@@ -1984,6 +1997,8 @@ const allOrdersMapped = computed(() => {
         discount: formatPrice(o.discount || 0),
         // The API keeps no cancellation field, so the dashboard also writes the reason into the notes.
         cancellationReason: String(o.cancellation_reason || o.cancel_reason || parseCancelReason(o.notes) || '').trim(),
+        // The customer's own note on the order (option and cancellation blocks taken out).
+        customerNote: stripOrderOptions(o.notes),
         raw: o
       }
     })
@@ -2450,7 +2465,6 @@ const openReturnForm = () => {
   returnStep.value = 1
   selectedOrderForReturn.value = null
   resetReturnItemSelection()
-  returnReason.value = ''
 }
 
 // "Pack Size: 50 ml، Colour: Black": the variant that was ordered, read from the order item.
@@ -2619,7 +2633,7 @@ const printInvoice = async (order) => {
         <div class="invoice-header">
           <div>
             <h2 class="invoice-title">${safeInvoiceTitle}</h2>
-            <p class="invoice-detail">${safeOrderNumberLabel}: ${safeOrderNumber}</p>
+            <p class="invoice-detail">${safeOrderNumberLabel}: <bdi dir="ltr" style="unicode-bidi:isolate">${safeOrderNumber}</bdi></p>
             <p class="invoice-detail">${safeInvoiceDateLabel}: ${safeDate}</p>
           </div>
           <div class="logo">
@@ -2699,7 +2713,6 @@ const initiateReturn = (order) => {
   returnStep.value = 2 // Skip step 1 (order selection)
   selectedOrderForReturn.value = order
   resetReturnItemSelection()
-  returnReason.value = ''
 }
 
 // Rating Logic
@@ -2713,6 +2726,33 @@ const ratingComment = ref('')
 const canRateSelectedOrder = computed(() =>
   ['delivered', 'completed'].includes(String(selectedOrderDetails.value?.status || '').toLowerCase())
 )
+
+// The server cancels only while the order is pending or being prepared.
+const canCancelSelectedOrder = computed(() =>
+  ['pending', 'processing'].includes(String(selectedOrderDetails.value?.status || '').toLowerCase())
+)
+const cancellingOrder = ref(false)
+const cancelSelectedOrder = async () => {
+  const order = selectedOrderDetails.value
+  if (!order || cancellingOrder.value) return
+  const sure = await dialog.confirm(t('profile.cancel_order_confirm'), {
+    type: 'warning',
+    title: t('profile.cancel_order'),
+    confirmText: t('profile.cancel_order'),
+    cancelText: t('profile.keep_order'),
+  })
+  if (!sure) return
+  cancellingOrder.value = true
+  try {
+    await profileStore.cancelOrder(order.id)
+    selectedOrderDetails.value = { ...order, status: 'cancelled', statusLabel: t('profile.os_cancelled'), statusColor: '#EF4444', canTrack: false }
+    dialog.alert(t('profile.cancel_order_done'), { type: 'success', title: t('profile.cancel_order') })
+  } catch (err) {
+    dialog.alert(readableMessage(err.response?.data?.message, locale.value, t('profile.cancel_order_failed')), { type: 'error', title: t('profile.cancel_order') })
+  } finally {
+    cancellingOrder.value = false
+  }
+}
 
 const itemProductId = (item) => Number(item?.product?.id ?? item?.product_id ?? item?.id)
 
@@ -8124,4 +8164,39 @@ html[dir="rtl"] .input-relative select ~ .fa-chevron-down {
     print-color-adjust: exact;
   }
 }
+
+.cancel-order-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 20px; margin: 16px 0; border: 1px solid #FECACA; background: #FEF2F2; border-radius: 12px; }
+.cancel-order-note { margin: 0; font-size: 14px; color: #7F1D1D; flex: 1 1 240px; }
+.btn-cancel-order { border: 1px solid #E61B1B; color: #E61B1B; background: #fff; border-radius: 8px; padding: 10px 20px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.btn-cancel-order:hover:not(:disabled) { background: #E61B1B; color: #fff; }
+.btn-cancel-order:disabled { opacity: .6; cursor: default; }
+.prod-addon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #F0FDF4;
+  color: #166534;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.prod-addon-name { font-weight: 600; }
+.prod-addon-text { color: #334155; }
+.prod-note {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #F8FAFC;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 12px;
+  line-height: 18px;
+  color: #334155;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.delivery-note { white-space: pre-line; overflow-wrap: anywhere; }
 </style>

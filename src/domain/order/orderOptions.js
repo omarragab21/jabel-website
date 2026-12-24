@@ -36,9 +36,12 @@ export const itemDescription = (cartLines, lang = 'ar') => {
   return choices.length ? { choices } : null;
 };
 
+/** The cart lines an order item was made from (the lines of that variant). */
+export const linesOfItem = (item, cartLines = []) => cartLines.filter((line) => String(line.variant_id ?? line.id) === String(item.product_id));
+
 /** Adds each merged item's `description`, built from the cart lines of that product. */
 export const describeOrderItems = (items, cartLines, lang = 'ar') => items.map((item) => {
-  const description = itemDescription(cartLines.filter((line) => String(line.variant_id ?? line.id) === String(item.product_id)), lang);
+  const description = itemDescription(linesOfItem(item, cartLines), lang);
   return description ? { ...item, description } : item;
 });
 
@@ -146,6 +149,34 @@ const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
  * Read from the item's `description`; older orders fall back to the notes block (`entries`).
  * Names come from the product's options in the language the order was fetched in, else as stored.
  */
+// A customer's note on an order line rides at the end of its description, after the options
+// ("Size: L | ملاحظة: gift wrap", or "ملاحظة: gift wrap" alone); see website domain/cart/cartNotes.js.
+const ITEM_NOTE_PART = /(?:^|\s*\|\s*)(?:ملاحظة|Note):\s*([\s\S]*)$/;
+/** The customer's note on an order item, or ''. */
+export const orderItemNote = (orderItem) => {
+  const text = typeof orderItem?.description === 'string' ? orderItem.description : '';
+  const match = text.match(ITEM_NOTE_PART);
+  return match ? match[1].trim() : '';
+};
+/**
+ * The add-ons of an order item (gift wrapping...), as the order API returns them in `items[].addons`:
+ * [{ id, name, unitPrice, total, text }] — text is what the customer wrote (a gift message), '' when none.
+ */
+export const orderItemAddons = (orderItem) => (Array.isArray(orderItem?.addons) ? orderItem.addons : [])
+  .filter((addon) => addon && (addon.addon_name || addon.name))
+  .map((addon, index) => {
+    const name = addon.addon_name ?? addon.name;
+    const unitPrice = Number(addon.unit_price_impact ?? 0) || 0;
+    return {
+      id: addon.id ?? addon.addon_id ?? index,
+      name: typeof name === 'object' ? (name.ar || name.en || '') : String(name),
+      unitPrice,
+      total: Number(addon.total_price_impact ?? unitPrice * (Number(orderItem.quantity) || 1)) || 0,
+      text: String(addon.input_value ?? '').trim(),
+    };
+  });
+const withoutItemNote = (text) => String(text ?? '').replace(ITEM_NOTE_PART, '').trim();
+
 export const orderItemChoices = (orderItem, entries = [], lang = '') => {
   const productId = Number(orderItem?.product_id ?? orderItem?.product?.id);
   const productOptions = orderItem?.product?.options ?? orderItem?.options;
@@ -166,8 +197,9 @@ export const orderItemChoices = (orderItem, entries = [], lang = '') => {
   };
 
   // The API now keeps the choices as plain text ("Volume: 150 ml, Colour: Red") on the variant that was ordered.
-  if (typeof orderItem?.description === 'string' && orderItem.description.trim() && orderItem.description.trim() !== '-') {
-    const options = orderItem.description.split(', ').map((part) => {
+  const describedText = withoutItemNote(typeof orderItem?.description === 'string' ? orderItem.description : '');
+  if (describedText && describedText !== '-') {
+    const options = describedText.split(', ').map((part) => {
       const at = part.indexOf(': ');
       return at > 0 ? { id: 0, group: part.slice(0, at), name: part.slice(at + 2), hex: null } : { id: 0, group: '', name: part, hex: null };
     }).filter((option) => option.name)

@@ -10,8 +10,8 @@
               </svg>
             </div>
             <div class="reset-success-copy">
-              <h2>{{ t('auth.reset_success_title') }}</h2>
-              <p>{{ t('auth.reset_success_message') }}</p>
+              <h2>{{ t('auth.reset_done_title') }}</h2>
+              <p>{{ t('auth.reset_done_message') }}</p>
             </div>
             <button type="button" class="reset-success-btn" @click="closeModal">
               {{ t('cart.continue_shopping') }}
@@ -19,7 +19,7 @@
           </section>
         </template>
         <template v-else>
-        <div v-if="currentTab !== 'forgot-password'" class="modal-header">
+        <div v-if="showHeader" class="modal-header">
           <div class="modal-header-text">
             <h2 class="title" style="font-weight: 800;">{{ t('auth.welcome') }}</h2>
             <p class="subtitle">{{ t('auth.welcome_subtitle') }}</p>
@@ -32,7 +32,7 @@
           </button>
         </div>
 
-        <div v-if="currentTab !== 'forgot-password'" class="tabs">
+        <div v-if="showHeader" class="tabs">
           <button 
             type="button"
             class="tab-btn"
@@ -106,11 +106,10 @@
             </label>
           </div>
 
-          <!-- Forgot password: hidden from the design for now (the reset screen below is kept).
+          <!-- Forgot password is back: the backend now has forgot-password -> code -> reset-password (Postman 2026-12-21). -->
           <div class="forgot-password">
-            <a href="#" @click.prevent="currentTab = 'forgot-password'">{{ t('auth.forgot_password') }}</a>
+            <a href="#" data-testid="forgot-link" @click.prevent="clearMessages(); currentTab = 'forgot-password'">{{ t('auth.forgot_password') }}</a>
           </div>
-          -->
 
           <button type="submit" class="submit-btn" :disabled="loading">
             <span v-if="loading" class="loading-content"><span class="button-spinner" aria-hidden="true"></span>{{ t('auth.loading') }}</span>
@@ -211,6 +210,46 @@
             <a href="#" @click.prevent="currentTab = 'login'">{{ t('auth.back_to_login') }}</a>
           </div>
         </form>
+
+        <!-- Verification code (after sign-up, and in the middle of a password reset) -->
+        <AuthOtpStep
+          v-else-if="currentTab === 'verify'"
+          :key="`${verifyState.purpose}:${verifyState.target}`"
+          :target="verifyState.target"
+          :purpose="verifyState.purpose"
+          :channel="verifyState.channel"
+          :resend-in="verifyState.resendIn"
+          :dir="currentDir"
+          @back="leaveVerification"
+          @verified="onVerified"
+        />
+
+        <!-- New password, after a verified reset code -->
+        <form v-else-if="currentTab === 'reset-password'" @submit.prevent="handleResetPassword" class="auth-form" :dir="currentDir" novalidate>
+          <div class="forgot-password-header">
+            <h2>{{ t('auth.reset_title') }}</h2>
+            <p>{{ t('auth.reset_subtitle') }}</p>
+          </div>
+          <div class="form-group">
+            <label>{{ t('auth.new_password') }}</label>
+            <div class="input-wrapper">
+              <input :type="showResetPassword ? 'text' : 'password'" v-model="resetForm.password" :placeholder="t('auth.password_placeholder')" autocomplete="new-password" :aria-invalid="Boolean(errors.resetPassword)" :aria-describedby="errors.resetPassword ? 'reset-password-error' : undefined" data-testid="reset-password" />
+              <button type="button" class="eye-btn" data-testid="reset-password-eye" @click="showResetPassword = !showResetPassword" :aria-label="showResetPassword ? t('auth.hide_password') || 'Hide password' : t('auth.show_password') || 'Show password'">
+                <transition name="eye-anim" mode="out-in">
+                  <PasswordEyeIcon v-if="showResetPassword" key="open" class="eye-svg eye-open-svg" />
+                  <svg v-else key="closed" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" class="eye-svg eye-closed-svg" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6.57943 11.571C5.44335 11.0866 4.45814 10.4145 3.65023 9.73485L2.10996 11.2751C1.9883 11.3968 1.82831 11.4585 1.66831 11.4585H1.66742C1.50742 11.4585 1.34743 11.3976 1.22577 11.2751C0.981602 11.031 0.981602 10.6352 1.22577 10.391L2.7285 8.88828C1.75823 7.91822 1.20211 7.09769 1.14624 7.01356C0.954573 6.72606 1.032 6.33853 1.3195 6.14686C1.607 5.9552 1.99453 6.0327 2.1862 6.3202C2.21786 6.36687 5.40118 11.0419 9.99951 11.0419C14.5978 11.0419 17.7812 6.36689 17.8129 6.31939C18.0046 6.03272 18.3929 5.9552 18.6795 6.14686C18.9662 6.33853 19.0437 6.72608 18.8529 7.01275C18.797 7.09684 18.2413 7.9167 17.2718 8.88622L18.7766 10.391C19.0208 10.6352 19.0208 11.031 18.7766 11.2751C18.655 11.3968 18.495 11.4585 18.335 11.4585H18.3341C18.1741 11.4585 18.0141 11.3976 17.8924 11.2751L16.3502 9.73289C15.5425 10.4125 14.5574 11.0847 13.4215 11.5694L14.2868 13.0116C14.4643 13.3074 14.3684 13.6916 14.0726 13.8691C13.9718 13.9291 13.861 13.9583 13.7518 13.9583C13.5393 13.9583 13.3326 13.85 13.2151 13.655L12.2164 11.9904C11.5208 12.1801 10.7803 12.2911 9.99951 12.2911C9.21947 12.2911 8.47965 12.1811 7.78474 11.9917L6.78681 13.655C6.66931 13.85 6.4626 13.9583 6.2501 13.9583C6.14094 13.9583 6.03014 13.9299 5.9293 13.8691C5.63347 13.6916 5.53761 13.3074 5.71511 13.0116L6.57943 11.571Z" />
+                  </svg>
+                </transition>
+              </button>
+            </div>
+            <span v-if="errors.resetPassword" id="reset-password-error" class="inline-error-msg">{{ errors.resetPassword }}</span>
+            <span class="password-hint">{{ t('auth.password_hint') }}</span>
+          </div>
+          <button type="submit" class="submit-btn" :disabled="loading || resetBusy" data-testid="reset-submit">
+            {{ resetBusy ? t('auth.loading') : t('auth.reset_submit') }}
+          </button>
+        </form>
         </template>
       </div>
 
@@ -225,6 +264,7 @@ import { useRoute } from 'vue-router'
 import PasswordEyeIcon from './PasswordEyeIcon.vue'
 import PhoneCountryInput from './PhoneCountryInput.vue'
 import SocialLoginButtons from './SocialLoginButtons.vue'
+import AuthOtpStep from './AuthOtpStep.vue'
 import { buildSocialLoginPayload } from '../utils/socialLoginPayload'
 import { authActions, authState } from '../store/auth'
 import api from '../config/axios'
@@ -251,6 +291,7 @@ const globalSuccess = ref('')
 const resetSuccess = ref(false)
 const showLoginPassword = ref(false)
 const showRegisterPassword = ref(false)
+const showResetPassword = ref(false)
 const rememberMe = ref(typeof localStorage !== 'undefined' && localStorage.getItem('c_remember') === 'true')
 
 const selectedCountry = ref('JO')
@@ -272,6 +313,12 @@ const forgotPasswordForm = reactive({
   email: ''
 })
 
+// The verification step: who the code went to, why, and what the server told about resending.
+const verifyState = reactive({ target: '', purpose: 'register', channel: 'email', resendIn: 60, resetToken: '' })
+const resetForm = reactive({ password: '' })
+const resetBusy = ref(false)
+const showHeader = computed(() => !['forgot-password', 'verify', 'reset-password'].includes(currentTab.value))
+
 const errors = reactive({
   loginEmail: '',
   loginPassword: '',
@@ -279,7 +326,8 @@ const errors = reactive({
   email: '',
   phone: '',
   password: '',
-  forgotEmail: ''
+  forgotEmail: '',
+  resetPassword: ''
 })
 
 // Editing the email clears its error, which also re-enables the send button.
@@ -295,6 +343,7 @@ const clearMessages = () => {
   errors.phone = ''
   errors.password = ''
   errors.forgotEmail = ''
+  errors.resetPassword = ''
 }
 
 const validatePhone = (phone, country) => {
@@ -404,6 +453,8 @@ const openModal = (options = {}) => {
   resetSuccess.value = false
   rememberMe.value = typeof localStorage !== 'undefined' && localStorage.getItem('c_remember') === 'true'
   document.body.style.overflow = 'hidden'
+  // The cookie banner is hidden while the window is open, so it never covers the bottom of it on a small phone.
+  document.body.classList.add('auth-modal-open')
   clearMessages()
   document.removeEventListener('keydown', onKeydown)
   document.addEventListener('keydown', onKeydown)
@@ -413,12 +464,18 @@ const closeModal = () => {
   isOpen.value = false
   currentTab.value = DEFAULT_TAB
   resetSuccess.value = false
+  clearResetSecrets()
+  forgotPasswordForm.email = ''
   document.body.style.overflow = ''
+  document.body.classList.remove('auth-modal-open')
   document.removeEventListener('keydown', onKeydown)
   emit('close')
 }
 
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  document.body.classList.remove('auth-modal-open')
+})
 
 const getPostAuthRedirect = () => {
   const redirect = route.query.redirect
@@ -480,14 +537,67 @@ const handleForgotPassword = async () => {
     return;
   }
   clearMessages()
+  authState.loading = true
   try {
-    await api.post('/frontend/forgot-password', forgotPasswordForm)
-    globalSuccess.value = ''
-    resetSuccess.value = true
-    forgotPasswordForm.email = ''
+    const email = forgotPasswordForm.email.trim()
+    const ticket = await authActions.forgotPassword(email)
+    // The typed email stays, so Back from the code step finds it again; it is cleared after a successful reset or when the modal closes.
+    openVerification({ target: ticket?.target || email, purpose: 'password_reset', channel: ticket?.verification_channel, resendIn: ticket?.resend_available_in_seconds })
   } catch (error) {
     logUnexpectedAuthError(error)
-    globalError.value = readableMessage(error.response?.data?.message, locale.value, t('auth.reset_error'))
+    globalError.value = error?.response?.status === 429
+      ? t('auth.too_many')
+      : getServerErrorMessage(error, t('auth.reset_error'))
+  } finally {
+    authState.loading = false
+  }
+}
+
+const openVerification = ({ target, purpose, channel, resendIn }) => {
+  clearMessages()
+  Object.assign(verifyState, { target, purpose, channel: channel || 'email', resendIn: Number(resendIn) > 0 ? Number(resendIn) : 60, resetToken: '' })
+  currentTab.value = 'verify'
+}
+
+const leaveVerification = () => {
+  clearMessages()
+  currentTab.value = verifyState.purpose === 'password_reset' ? 'forgot-password' : 'register'
+}
+
+// A sign-up code logs the customer in (the session is stored by verifyOtp); a reset code unlocks the new-password form.
+const onVerified = (data) => {
+  if (verifyState.purpose === 'password_reset') {
+    verifyState.resetToken = data?.reset_token || ''
+    resetForm.password = ''
+    currentTab.value = 'reset-password'
+    return
+  }
+  globalSuccess.value = data?.message || t('auth.login_success')
+  setTimeout(() => finishAuthentication(), 800)
+}
+
+// The reset token and the typed password never outlive the flow.
+const clearResetSecrets = () => {
+  verifyState.resetToken = ''
+  resetForm.password = ''
+  showResetPassword.value = false
+}
+
+const handleResetPassword = async () => {
+  clearMessages()
+  if (resetForm.password.length < 6) errors.resetPassword = t('auth.password_min')
+  if (errors.resetPassword) return
+  resetBusy.value = true
+  try {
+    await authActions.resetPassword({ reset_token: verifyState.resetToken, password: resetForm.password })
+    clearResetSecrets()
+    forgotPasswordForm.email = ''
+    resetSuccess.value = true
+  } catch (error) {
+    logUnexpectedAuthError(error)
+    globalError.value = error?.response?.status === 429 ? t('auth.too_many') : getServerErrorMessage(error, t('auth.reset_password_error'))
+  } finally {
+    resetBusy.value = false
   }
 }
 
@@ -520,6 +630,11 @@ const handleRegister = async () => {
   clearMessages()
   try {
     const res = await authActions.register(registerForm)
+    // The server holds the account until the emailed code is entered: no token yet.
+    if (!res?.token) {
+      openVerification({ target: res?.target || registerForm.email, purpose: 'register', channel: res?.verification_channel, resendIn: res?.resend_available_in_seconds ?? res?.data?.resend_available_in_seconds })
+      return
+    }
     globalSuccess.value = res.message || t('auth.login_success')
     setTimeout(() => {
       finishAuthentication()
@@ -1159,6 +1274,11 @@ defineExpose({
 
 .auth-modal-content[dir="ltr"] .forgot-password-header {
   text-align: left;
+}
+
+/* 320px phones: 16 + 22 on each side left 244px, which cannot hold six 40px code boxes. */
+@media (max-width: 360px) {
+  .auth-modal-content { margin: 8px; padding: 18px 14px; max-height: calc(100vh - 16px); }
 }
 
 @media (max-width: 520px) {

@@ -1,6 +1,6 @@
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { freeShippingThreshold } from '../../../domain/cart/summaryRows.js';
-import { walletSplit } from '../../../domain/wallet/customerWallet.js';
+import { walletCoversTotal, walletSplit } from '../../../domain/wallet/customerWallet.js';
 
 export function useCheckoutTotals({
   cartState,
@@ -59,6 +59,11 @@ export function useCheckoutTotals({
   const walletPayment = computed(() => walletPaymentSplit.value.walletPayment);
   const remainingAmount = computed(() => walletPaymentSplit.value.remaining);
 
+  // The API takes the wallet as a payment method for a whole order only (payment_method "wallet"), so the wallet is
+  // offered when it covers the total, and switches itself off when a change (coupon, quantity) makes it too small.
+  const walletCanPayAll = computed(() => walletCoversTotal(grandTotal.value, walletBalance.value));
+  watch(walletCanPayAll, (can) => { if (!can && useWallet.value) useWallet.value = false; });
+
   const effectivePaymentMethod = computed(() => (
     remainingAmount.value <= 0
       ? (useWallet.value && walletPayment.value > 0 ? 'wallet' : 'cod')
@@ -74,6 +79,7 @@ export function useCheckoutTotals({
     grandTotal,
     walletPayment,
     remainingAmount,
+    walletCanPayAll,
     effectivePaymentMethod,
     cartPricing,
   };

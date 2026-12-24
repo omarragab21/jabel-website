@@ -1,3 +1,5 @@
+import { addonsLineTotal } from '../domain/cart/cartAddons.js';
+
 const numeric = (value, fallback = 0) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -120,6 +122,15 @@ export const calculateBundleCartPricing = ({
 
     appliedBundles.push({ offerId: Number(offer.id), bundleCount, bundlePrice });
   }
+
+  // Add-ons (gift wrapping...) are charged per unit on top of the line, outside offers and bundles, as the server does.
+  lines.forEach((item, index) => {
+    const extra = addonsLineTotal(item);
+    if (extra) {
+      const key = cartItemKey(item, index);
+      lineTotals.set(key, roundMoney(Math.max(0, (lineTotals.get(key) || 0) + extra)));
+    }
+  });
 
   const subtotal = roundMoney([...lineTotals.values()].reduce((sum, value) => sum + value, 0));
   return { subtotal, lineTotals, appliedBundles };

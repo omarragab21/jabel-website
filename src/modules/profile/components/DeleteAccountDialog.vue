@@ -15,8 +15,10 @@
           <li>{{ text.lose2 }}</li>
         </ul>
 
-        <label class="field-label" for="delete-account-password">{{ text.password }}</label>
+        <p v-if="social" class="social-note" data-testid="delete-account-social-note">{{ text.social }}</p>
+        <label v-if="!social" class="field-label" for="delete-account-password">{{ text.password }}</label>
         <input
+          v-if="!social"
           id="delete-account-password"
           ref="passwordInput"
           v-model="password"
@@ -28,7 +30,9 @@
           data-testid="delete-account-password"
           :aria-invalid="Boolean(error)"
         />
-        <span v-if="error" class="field-error" role="alert" data-testid="delete-account-error">{{ error }}</span>
+        <span v-if="error && !social" class="field-error" role="alert" data-testid="delete-account-error">{{ error }}</span>
+
+        <span v-if="error && social" class="field-error" role="alert" data-testid="delete-account-error">{{ error }}</span>
 
         <label class="confirm-row">
           <input v-model="confirmed" type="checkbox" data-testid="delete-account-confirm" />
@@ -49,6 +53,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { authActions } from '../../../store/auth';
 
+// Signed in with Google / Apple: the account has no password, so none is asked for.
+const social = authActions.isSocialAccount();
+
 const emit = defineEmits(['close']);
 const { locale } = useI18n();
 
@@ -66,6 +73,8 @@ const text = computed(() => (locale.value === 'en'
       lose2: 'You can no longer follow your orders or returns from this account.',
       password: 'Enter your password to confirm', confirm: 'I understand that my account is deleted permanently.',
       wrong: 'The password is incorrect.', needPassword: 'Enter your password.',
+      social: 'You signed in with Google or Apple, so your account has no password. Tick the box below to delete it.',
+      socialRefused: 'The server asks for more than your sign-in to delete this account. Contact support and we will delete it for you.',
       failed: 'The account could not be deleted. Please try again.', offline: 'No internet connection. Try again when you are back online.',
     }
   : {
@@ -75,6 +84,8 @@ const text = computed(() => (locale.value === 'en'
       lose2: 'لن تتمكن من متابعة طلباتك ومرتجعاتك من هذا الحساب.',
       password: 'أدخل كلمة المرور للتأكيد', confirm: 'أفهم أن حسابي سيُحذف نهائياً.',
       wrong: 'كلمة المرور غير صحيحة.', needPassword: 'أدخل كلمة المرور.',
+      social: 'سجّلت الدخول بحساب جوجل أو أبل، لذلك ليس لحسابك كلمة مرور. اختر المربع أدناه لحذفه.',
+      socialRefused: 'الخادم يطلب تأكيدًا إضافيًا لحذف هذا الحساب. تواصل مع الدعم وسنحذفه لك.',
       failed: 'تعذّر حذف الحساب، حاول مرة أخرى.', offline: 'لا يوجد اتصال بالإنترنت. حاول مرة أخرى عند عودة الاتصال.',
     }));
 
@@ -84,19 +95,19 @@ const close = () => { if (!busy.value) emit('close'); };
 
 const submit = async () => {
   error.value = '';
-  if (!password.value) {
+  if (!social && !password.value) {
     error.value = text.value.needPassword;
     passwordInput.value?.focus();
     return;
   }
   busy.value = true;
   try {
-    await authActions.deleteAccount(password.value);
+    await authActions.deleteAccount(social ? '' : password.value);
     window.location.href = '/';
   } catch (err) {
     const status = Number(err?.response?.status) || 0;
     if (!err?.response) error.value = text.value.offline;
-    else if (status === 422 || status === 403) error.value = text.value.wrong;
+    else if (status === 422 || status === 403) error.value = social ? text.value.socialRefused : text.value.wrong;
     else error.value = text.value.failed;
     busy.value = false;
   }
@@ -118,6 +129,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
 .close-btn { width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; font-size: 22px; line-height: 1; color: #334155; cursor: pointer; }
 .close-btn:hover { background: #f1f5f9; }
 .dialog-body { display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+.social-note { margin: 0; padding: 10px 12px; border-radius: 8px; background: #f8fafc; color: #334155; font-size: 14px; line-height: 1.6; }
 .warning { margin: 0; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-weight: 600; font-size: 14px; }
 .consequences { margin: 0; padding-inline-start: 20px; color: #475569; font-size: 14px; line-height: 1.7; }
 .field-label { margin-top: 6px; font-size: 14px; font-weight: 600; }

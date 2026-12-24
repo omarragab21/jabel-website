@@ -61,6 +61,14 @@ const router = createRouter({
   },
 });
 
+// A page whose script file cannot be fetched (offline, on a page never opened online) leaves the customer where they
+// were; the offline notice says why and offers to try again, instead of a silent dead link.
+const CHUNK_FAILED = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError/i;
+router.onError((error, to) => {
+  if (!CHUNK_FAILED.test(String(error?.message || error))) return;
+  window.dispatchEvent(new CustomEvent('jb:page-unavailable', { detail: { path: to?.fullPath || '' } }));
+});
+
 router.beforeEach((to, from, next) => {
   const requiresCustomerAuth = to.matched.some(record => record.meta.requiresCustomerAuth);
   if (requiresCustomerAuth && !getCustomerToken()) {

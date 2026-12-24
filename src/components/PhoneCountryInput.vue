@@ -2,7 +2,7 @@
   <div class="phone-input-wrapper" :class="{ 'has-error': error }" :data-dir="dir">
     <!-- Country selector: dial code, flag and a native dropdown -->
     <div class="country-selector-box">
-      <span class="country-dial-badge">{{ activeCountry.dialCode }}</span>
+      <span v-if="activeCountry.dialCode" class="country-dial-badge">{{ activeCountry.dialCode }}</span>
       <span class="country-flag-badge">{{ activeCountry.flag }}</span>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="chevron-icon">
         <polyline points="6 9 12 15 18 9"></polyline>
@@ -14,19 +14,21 @@
         :aria-label="countryLabel"
         @change="$emit('update:country', $event.target.value)"
       >
-        <option v-for="c in countries" :key="c.code" :value="c.code">
-          {{ c.dialCode }} {{ c.flag }} - {{ dir === 'rtl' ? c.nameAr : c.nameEn }}
-        </option>
+        <!-- The name comes first, so typing it jumps to the country -->
+        <option v-if="plainLabel" value="">{{ plainLabel }}</option>
+        <option v-for="c in options" :key="c.code" :value="c.code">{{ c.label }}</option>
       </select>
     </div>
 
     <!-- Phone number -->
     <input
+      :id="inputId || undefined"
       type="tel"
+      autocomplete="tel-national"
       class="phone-field"
       :value="modelValue"
       :placeholder="activeCountry.placeholder"
-      :maxlength="activeCountry.maxLength"
+      :maxlength="activeCountry.maxLength + 10"
       :aria-invalid="error"
       dir="ltr"
       @input="$emit('update:modelValue', $event.target.value)"
@@ -36,7 +38,8 @@
 
 <script setup>
 import { computed } from 'vue';
-import { countries, findCountryByCode } from '../data/countries';
+import { useI18n } from 'vue-i18n';
+import { countryOptions, findCountryByCode } from '../data/countries';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -44,11 +47,17 @@ const props = defineProps({
   error: { type: Boolean, default: false },
   dir: { type: String, default: 'rtl' },
   countryLabel: { type: String, default: '' },
+  inputId: { type: String, default: '' },
+  /** Adds a choice without a country code (free and unified numbers such as 800…), under this text. */
+  plainLabel: { type: String, default: '' },
 });
 
 defineEmits(['update:modelValue', 'update:country']);
 
-const activeCountry = computed(() => findCountryByCode(props.country));
+const { locale } = useI18n();
+const options = computed(() => countryOptions(locale.value === 'en' ? 'en' : 'ar'));
+const PLAIN = { dialCode: '', flag: '☎️', placeholder: '800 123 4567', maxLength: 15 };
+const activeCountry = computed(() => (props.plainLabel && !props.country ? PLAIN : findCountryByCode(props.country)));
 </script>
 
 <style scoped>

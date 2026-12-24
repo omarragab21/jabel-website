@@ -1,5 +1,6 @@
 import api from '../config/axios';
-import { cartHasOffer, couponBlockedByOffers, refusedForOffers } from '../domain/offers/couponCombine.js';
+import { cartHasOffer, couponBlockedByOffers } from '../domain/offers/couponCombine.js';
+import { couponRefusalReason } from '../domain/offers/couponRefusal.js';
 import { quoteItems } from '../domain/offers/offerQuote.js';
 
 const asNumber = (value, fallback = 0) => {
@@ -46,19 +47,9 @@ const failure = (message, data) => ({ success: false, valid: false, ...(data ? {
 const rejection = (error) => {
   const status = error?.response?.status;
   if (status !== 422) throw error;
-  const errors = error.response?.data?.errors || {};
-  if (refusedForOffers([error.response?.data?.message, ...Object.values(errors).flat()].join(' '))) return failure(couponMessage('noCombine'));
-  const serverText = String(errors.code?.[0] || errors.subtotal?.[0] || error.response?.data?.message || '');
-  if (errors.subtotal) {
-    // The amount can carry thousands separators ("5,000.00").
-    const minimum = serverText.match(/minimum[^0-9]*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
-    if (minimum) return failure(couponMessage('minimum', asNumber(minimum[1].replace(/,/g, ''))));
-    return failure(couponMessage('invalid'));
-  }
-  // "You have already ..." is about this customer; every other limit/date message is about the code itself.
-  if (/you have already/i.test(serverText)) return failure(couponMessage('used'));
-  if (/expired|no longer|not started|inactive|usage limit|reached/i.test(serverText)) return failure(couponMessage('expired'));
-  return failure(couponMessage('invalid'));
+  // The server writes the reason in Arabic or English (Accept-Language); both are read.
+  const { reason, amount } = couponRefusalReason(error.response?.data);
+  return failure(couponMessage(reason, amount));
 };
 
 // The server's calculation of this cart with the code: it knows whether the code goes with the cart's offers.

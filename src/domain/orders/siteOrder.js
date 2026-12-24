@@ -1,8 +1,10 @@
 import { pickText } from '../../utils/localeText.js';
 import { fitOrderNotes } from '../order/orderOptions.js';
+import { itemDescriptionWithNotes } from '../cart/cartNotes.js';
+import { addonsPayload } from '../cart/cartAddons.js';
 
 const NOTES_LIMIT = 1000;
-const PAYMENT_METHODS = { cod: 'cash_on_delivery', cash: 'cash_on_delivery', cash_on_delivery: 'cash_on_delivery', card: 'credit_card', credit_card: 'credit_card' };
+const PAYMENT_METHODS = { cod: 'cash_on_delivery', cash: 'cash_on_delivery', cash_on_delivery: 'cash_on_delivery', card: 'credit_card', credit_card: 'credit_card', wallet: 'wallet' };
 
 // An order item's product_id is the VARIANT the customer chose (a product with a single variant: its own id).
 // The API takes `description` as plain text (required), e.g. "Volume: 150 ml, Colour: Red".
@@ -35,17 +37,26 @@ export const toSiteOrderPayload = (order = {}) => {
       ? Number(item.offer_id)
       : null;
     const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    // The add-ons (gift wrapping...) of the variant's line: [{ addon_id, input_value }].
+    const addons = addonsPayload(item.addons);
     const key = `${productId}:${offerId ?? ''}`;
-    const text = descriptionText(item.description) || String(item.name || item.description_fallback || '-');
+    const options = descriptionText(item.description);
+    const lineNotes = Array.isArray(item.line_notes) ? item.line_notes : [];
     const existing = consolidatedItems.get(key);
     if (existing) {
       existing.quantity += quantity;
+      existing.notes.push(...lineNotes);
+      if (!existing.addons && addons.length) existing.addons = addons;
     } else {
       consolidatedItems.set(key, {
         product_id: productId,
         quantity,
         ...(offerId ? { offer_id: offerId } : {}),
-        description: text,
+        ...(addons.length ? { addons } : {}),
+        options,
+        fallback: String(item.name || item.description_fallback || '-'),
+        notes: [...lineNotes],
+        lang: item.notes_lang,
       });
     }
   }
@@ -60,7 +71,11 @@ export const toSiteOrderPayload = (order = {}) => {
     ...(code ? { coupon_code: code } : {}),
     ...(notes ? { notes } : {}),
     shipping_cost: Math.max(0, Number(order.shipping_cost) || 0),
-    items: [...consolidatedItems.values()],
+    // The customer's note on a line follows its options: "Size: L | ملاحظة: gift wrap".
+    items: [...consolidatedItems.values()].map(({ options, fallback, notes: lineNotes, lang, ...item }) => ({
+      ...item,
+      description: itemDescriptionWithNotes(options, lineNotes, lang) || fallback,
+    })),
   };
 };
 
@@ -148,6 +163,8 @@ const toItem = (item = {}) => ({
   // Plain text ("Volume: 30 ml, Colour: Red") on current orders, { choices } on older ones.
   description: (typeof item.description === 'string' && item.description.trim() ? item.description : null)
     ?? (item.description && typeof item.description === 'object' ? item.description : null),
+  // Add-ons charged with the item (gift wrapping...): [{ addon_name, unit_price_impact, total_price_impact, input_value }].
+  addons: Array.isArray(item.addons) ? item.addons : [],
 });
 
 // Keeps the snake_case keys Profile/Invoice already read, plus the camelCase aliases.

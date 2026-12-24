@@ -4,6 +4,7 @@
 // `ar` is a string, or a function that gets the regex match (for sentences with numbers in them).
 const KNOWN_MESSAGES = [
   { match: /already submitted a review/i, ar: 'لقد قمت بإضافة تقييم لهذا المنتج مسبقاً.' },
+  { match: /only paid orders are eligible for return/i, ar: 'يجب أن يكون الطلب مدفوعًا حتى تتمكن من إرجاعه.' },
   { match: /only delivered orders are eligible for return/i, ar: 'يمكن طلب الإرجاع للطلبات المستلمة فقط.' },
   { match: /cannot return (\d+) of product\.? only (\d+) remaining/i, ar: (m) => `لا يمكن إرجاع ${m[1]} قطعة، المتبقي للإرجاع من هذا المنتج ${m[2]} فقط.` },
   { match: /selected item does not belong to this order/i, ar: 'المنتج المختار لا يتبع هذا الطلب.' },

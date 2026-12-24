@@ -1,4 +1,4 @@
-import { countries, findCountryByCode } from '../data/countries';
+import { countries, findCountryByCode, nationalDigits, validatePhoneByCountry } from '../data/countries.js';
 
 /** The country preselected in every phone field (Jordan); customers can pick another one from the list. */
 export const DEFAULT_PHONE_COUNTRY = 'JO';
@@ -27,9 +27,19 @@ export const splitPhone = (phone, fallbackCountry = DEFAULT_PHONE_COUNTRY) => {
 /** "+<dial code><national number>" with any leading trunk zero removed. */
 export const joinPhone = (countryCode, national) => {
   const country = findCountryByCode(countryCode);
-  const dial = dialDigits(country);
-  let digits = String(national || '').replace(/\D/g, '');
-  if (digits.startsWith('00' + dial)) digits = digits.slice(2 + dial.length);
-  else if (digits.startsWith(dial) && digits.length > dial.length + 6) digits = digits.slice(dial.length);
+  const digits = nationalDigits(national, country);
   return country.dialCode + digits.replace(/^0+/, '');
+};
+
+/**
+ * What is wrong with a whole number ("+962…") by its own country's rules, as a message; '' when it is fine.
+ * `allowPlain`: a free or unified number without a country code (800…) is fine too.
+ */
+export const phoneProblem = (phone, lang = 'ar', { allowPlain = false } = {}) => {
+  const raw = String(phone || '').trim();
+  if (allowPlain && raw && !/^(\+|00)/.test(raw)) {
+    return /^\d{3,15}$/.test(raw.replace(/[\s()-]/g, '')) ? '' : (lang === 'en' ? 'The phone number is not valid' : 'رقم الهاتف غير صالح');
+  }
+  const { country, national } = splitPhone(raw);
+  return validatePhoneByCountry(national, country, lang) || '';
 };

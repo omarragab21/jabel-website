@@ -1,7 +1,8 @@
 import { computed, toValue } from 'vue';
 import { freeShippingThreshold, hasAmount } from '../domain/cart/summaryRows.js';
 
-export function useCartSummary({ items, getItemPrice, getSetting, discountAmount, translate }) {
+// offerSaving: what the free pieces of "buy X get Y" offers take off (0 when there are none).
+export function useCartSummary({ items, getItemPrice, getSetting, discountAmount, offerSaving = 0, translate }) {
   const readNumericSetting = (key, fallback) => {
     const value = getSetting(key);
     return value !== null && value !== undefined && value !== ''
@@ -24,12 +25,12 @@ export function useCartSummary({ items, getItemPrice, getSetting, discountAmount
   });
 
   const taxAmount = computed(() => {
-    const taxableBase = Math.max(0, subtotalWithDiscount.value - discountAmount.value);
+    const taxableBase = Math.max(0, subtotalWithDiscount.value - toValue(offerSaving) - discountAmount.value);
     return Math.round(taxableBase * (taxRate.value / 100) * 100) / 100;
   });
 
   const grandTotal = computed(() => {
-    const base = Math.max(0, subtotalWithDiscount.value - discountAmount.value);
+    const base = Math.max(0, subtotalWithDiscount.value - toValue(offerSaving) - discountAmount.value);
     return Math.round((base + taxAmount.value + shippingAmount.value) * 100) / 100;
   });
 

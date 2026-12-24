@@ -1,3 +1,4 @@
+import { lineAddons } from '../domain/cart/cartAddons.js';
 import { reactive, computed } from 'vue';
 import api from '../config/axios';
 import { productService } from '../modules/product/services/productService';
@@ -9,6 +10,7 @@ import { applyVariant, buildVariantModel, defaultVariant } from '../domain/produ
 import { normalizeSiteProduct } from '../services/siteDataMappers';
 import { useDialog } from '../composables/useDialog';
 import { pickText } from '../utils/localeText.js';
+import { ITEM_NOTE_MAX, ORDER_NOTE_MAX, cleanNote } from '../domain/cart/cartNotes.js';
 
 // Per-token localStorage keys (shared-preferences style)
 // Using the customer token guarantees the same cart is loaded even if authState.user
@@ -53,6 +55,11 @@ const loadCart = () => {
   return normalizeCartItems(loadWithMigration(getCartKey(), 'cart'));
 };
 const loadWishlist = () => loadWithMigration(getWishlistKey(), 'wishlist');
+// The note for the whole order is kept next to the cart it belongs to (same account key).
+const getOrderNoteKey = () => `${getCartKey()}_note`;
+const loadOrderNote = () => {
+  try { return localStorage.getItem(getOrderNoteKey()) || ''; } catch { return ''; }
+};
 
 const extractList = (payload) => {
   const body = payload?.data ?? payload;
@@ -76,6 +83,7 @@ const wishlistProduct = (entry) => {
 
 export const cartState = reactive({
   items: loadCart(),
+  orderNote: loadOrderNote(),
   wishlist: loadWishlist(),
   lastAddedProduct: null,
   showModal: false,
@@ -92,6 +100,9 @@ export const cartState = reactive({
         : null);
 
     const itemKey = createCartItemKey(product.id, attrs);
+    // Add-ons chosen on the product page (gift wrapping...). The line of a variant is one line for the order API, so
+    // a new choice replaces the line's add-ons; adding again without choosing keeps the ones it has.
+    const chosenAddons = lineAddons(product);
 
     const existing = this.items.find(item => {
       if (itemKey && item.cart_item_key) {
@@ -104,21 +115,22 @@ export const cartState = reactive({
     });
 
     if (existing) {
+      const keptAddons = lineAddons(existing);
       Object.assign(existing, { ...product, quantity: existing.quantity });
-      if (attrs) {
-        existing.selectedAttributes = attrs;
-        existing.cart_item_key = itemKey;
-      }
+      if (chosenAddons.length) existing.cart_addons = chosenAddons;
+      else if (keptAddons.length) existing.cart_addons = keptAddons;
+      else delete existing.cart_addons;
+      if (attrs) existing.selectedAttributes = attrs;
+      if (itemKey) existing.cart_item_key = itemKey;
       existing.quantity = Math.min(999, existing.quantity + safeQuantity);
     } else {
       const newItem = {
         ...product,
         quantity: safeQuantity,
       };
-      if (attrs) {
-        newItem.selectedAttributes = attrs;
-        newItem.cart_item_key = itemKey;
-      }
+      if (attrs) newItem.selectedAttributes = attrs;
+      if (itemKey) newItem.cart_item_key = itemKey;
+      if (!lineAddons(newItem).length) delete newItem.cart_addons;
       this.items.push(newItem);
     }
     if (this._modalTimer) {
@@ -138,6 +150,16 @@ export const cartState = reactive({
     }, 4500);
   },
 
+  // The add-ons of one line (ticked or changed in the cart); an empty list takes them all off.
+  setLineAddons(identifier, addons = []) {
+    const item = this.items.find((line) => line.cart_item_key === identifier || line.id === identifier);
+    if (!item) return;
+    const chosen = (Array.isArray(addons) ? addons : []).filter((addon) => addon && Number.isInteger(Number(addon.id)));
+    if (chosen.length) item.cart_addons = chosen;
+    else delete item.cart_addons;
+    this.save();
+  },
+
   closeModal() {
     this.showModal = false;
     if (this._modalTimer) {
@@ -155,6 +177,24 @@ export const cartState = reactive({
       this.items = this.items.filter(item => item.id !== identifier);
     }
     this.save();
+  },
+
+  /** The customer's note on one cart line (empty removes it). */
+  setItemNote(identifier, note) {
+    const item = this.items.find(i => i.cart_item_key === identifier || i.id === identifier);
+    if (!item) return;
+    const text = cleanNote(note, ITEM_NOTE_MAX);
+    if (text) item.note = text;
+    else delete item.note;
+    this.saveCart();
+  },
+
+  /** The customer's note for the whole order. */
+  setOrderNote(note) {
+    this.orderNote = String(note ?? '').slice(0, ORDER_NOTE_MAX);
+    const text = cleanNote(this.orderNote, ORDER_NOTE_MAX);
+    if (text) localStorage.setItem(getOrderNoteKey(), text);
+    else localStorage.removeItem(getOrderNoteKey());
   },
 
   updateQuantity(identifier, quantity) {
@@ -327,7 +367,9 @@ export const cartState = reactive({
 
   clearCart() {
     localStorage.removeItem(getCartKey());
+    localStorage.removeItem(getOrderNoteKey());
     this.items = [];
+    this.orderNote = '';
   },
 
   clearWishlist() {
@@ -371,6 +413,8 @@ export const cartState = reactive({
       return remainingQuantity > 0 ? [{ ...item, quantity: remainingQuantity }] : [];
     });
     this.saveCart();
+    // The order note went with the placed order.
+    this.setOrderNote('');
   },
 
   clear() {
@@ -382,6 +426,7 @@ export const cartState = reactive({
   // Called when auth state changes (login/logout/init).
   syncWithToken() {
     this.items = loadCart();
+    this.orderNote = loadOrderNote();
     this.wishlist = loadWishlist();
     if (typeof window !== 'undefined' && window.document) {
       void this.syncWishlistFromBackend();
@@ -399,11 +444,17 @@ export const cartState = reactive({
       guestCart.forEach((guestItem) => {
         const key = guestItem.cart_item_key || `id:${guestItem.id}`;
         const existing = merged.find((item) => (item.cart_item_key || `id:${item.id}`) === key);
-        if (existing) existing.quantity = Math.min(999, existing.quantity + guestItem.quantity);
-        else merged.push(guestItem);
+        if (existing) {
+          existing.quantity = Math.min(999, existing.quantity + guestItem.quantity);
+          if (!existing.note && guestItem.note) existing.note = guestItem.note;
+        } else merged.push(guestItem);
       });
       localStorage.setItem(tokenCartKey, JSON.stringify(merged));
     }
+    // A note written as a guest follows the cart into the account (unless the account has its own).
+    const guestNote = localStorage.getItem('cart_guest_note');
+    if (guestNote && !localStorage.getItem(`${tokenCartKey}_note`)) localStorage.setItem(`${tokenCartKey}_note`, guestNote);
+    localStorage.removeItem('cart_guest_note');
     const guestWishlist = parseStoredList(localStorage.getItem('wishlist_guest'), 'wishlist_guest');
     const tokenWishlistKey = `wishlist_${token}`;
     if (guestWishlist.length && !localStorage.getItem(tokenWishlistKey)) {

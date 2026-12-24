@@ -360,7 +360,7 @@ const startCachedRequest = (key, endpoint, params, options, cache = 'miss') => {
  *   fetched in the background; when it differs, API_UPDATED_EVENT is fired so
  *   the page can update itself. Only the very first visit waits for the API.
  * `refresh: true` skips the cached copy (it is only used if that request
- * fails), `cache: false` skips the cache entirely, and
+ * fails, and not even then with `staleOnError: false`), `cache: false` skips the cache entirely, and
  * `staleWhileRevalidate: false` waits for a fresh copy instead of showing the
  * older one.
  *
@@ -406,7 +406,7 @@ export const getCached = (endpoint, params = {}, options = {}) => {
   const request = !options.signal && inflightRequests.has(key)
     ? joinInflight(key, endpoint, params, options)
     : startCachedRequest(key, endpoint, params, options);
-  if (!cached) return request;
+  if (!cached || options.staleOnError === false) return request;
   // stale-if-error: an expired copy beats an error page when the API is down.
   return request.catch((error) => {
     if (isCancelledRequest(error)) throw error;

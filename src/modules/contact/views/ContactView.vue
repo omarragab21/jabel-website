@@ -63,7 +63,7 @@
               <form @submit.prevent="handleSubmit" class="main-contact-form" novalidate>
                 <!-- 1. الاسم -->
                 <div class="form-group-item">
-                  <label class="item-label" for="contact-name">{{ currentLang === 'ar' ? 'الاسم' : 'Name' }}</label>
+                  <label class="item-label" for="contact-name">{{ currentLang === 'ar' ? 'الاسم' : 'Name' }} <span class="item-req" aria-hidden="true">*</span></label>
                   <input
                     id="contact-name"
                     type="text"
@@ -79,7 +79,7 @@
 
                 <!-- 2. البريد الإلكتروني -->
                 <div class="form-group-item">
-                  <label class="item-label" for="contact-email">{{ currentLang === 'ar' ? 'البريد الإلكتروني' : 'Email Address' }}</label>
+                  <label class="item-label" for="contact-email">{{ currentLang === 'ar' ? 'البريد الإلكتروني' : 'Email Address' }} <span class="item-req" aria-hidden="true">*</span></label>
                   <input
                     id="contact-email"
                     type="email"
@@ -95,23 +95,21 @@
 
                 <!-- 3. رقم الهاتف -->
                 <div class="form-group-item">
-                  <label class="item-label" for="contact-phone">{{ currentLang === 'ar' ? 'رقم الهاتف' : 'Phone Number' }}</label>
-                  <input
-                    id="contact-phone"
-                    type="tel"
+                  <label class="item-label" for="contact-phone">{{ currentLang === 'ar' ? 'رقم الهاتف' : 'Phone Number' }} <span class="item-req" aria-hidden="true">*</span></label>
+                  <PhoneNumberInput
                     v-model="form.phone"
-                    placeholder="050XXXXXXX"
-                    class="item-input input-ltr"
-                    :class="{ 'has-error': errors.phone }"
-                    autocomplete="tel"
-                    required
+                    input-id="contact-phone"
+                    class="contact-phone-field"
+                    :error="Boolean(errors.phone)"
+                    :dir="currentLang === 'ar' ? 'rtl' : 'ltr'"
+                    :country-label="currentLang === 'ar' ? 'الدولة' : 'Country'"
                   />
                   <span v-if="errors.phone" class="inline-err-text">{{ errors.phone }}</span>
                 </div>
 
                 <!-- 4. نوع الدعم -->
                 <div class="form-group-item">
-                  <label class="item-label" for="contact-subject">{{ currentLang === 'ar' ? 'نوع الدعم' : 'Support Type' }}</label>
+                  <label class="item-label" for="contact-subject">{{ currentLang === 'ar' ? 'نوع الدعم' : 'Support Type' }} <span class="item-req" aria-hidden="true">*</span></label>
                   <div class="select-container">
                     <select id="contact-subject" v-model="form.subject" class="item-select" required>
                       <option value="استفسار عن منتج">{{ currentLang === 'ar' ? 'استفسار عن منتج' : 'Product Inquiry' }}</option>
@@ -128,7 +126,7 @@
 
                 <!-- 5. الرسالة -->
                 <div class="form-group-item">
-                  <label class="item-label" for="contact-message">{{ currentLang === 'ar' ? 'الرسالة' : 'Message' }}</label>
+                  <label class="item-label" for="contact-message">{{ currentLang === 'ar' ? 'الرسالة' : 'Message' }} <span class="item-req" aria-hidden="true">*</span></label>
                   <textarea
                     id="contact-message"
                     v-model="form.message"
@@ -171,17 +169,17 @@
             <!-- Contact Cards Stack -->
             <div class="contact-cards-stack">
               <!-- Card 1: الرقم المجاني الموحد -->
-              <a v-if="contactPhone" :href="`tel:${contactPhone}`" class="contact-detail-card">
+              <div v-if="contactPhoneList.length" class="contact-detail-card" data-testid="contact-phones">
                 <div class="detail-icon-wrap">
                   <svg width="24" height="24" viewBox="458 766 24 24" fill="none" aria-hidden="true">
                     <path d="M463.316 767.286C463.883 767.403 464.334 767.784 464.615 768.287L465.508 769.89C465.837 770.48 466.114 770.977 466.295 771.408C466.486 771.866 466.6 772.318 466.548 772.817C466.496 773.317 466.291 773.735 466.009 774.144C465.743 774.529 465.37 774.958 464.926 775.467L462.698 778.026C464.465 780.922 467.074 783.533 469.973 785.301L472.532 783.073C473.042 782.63 473.471 782.256 473.856 781.99C474.264 781.708 474.683 781.503 475.182 781.451C475.682 781.399 476.133 781.513 476.591 781.705C477.023 781.886 477.52 782.163 478.11 782.492L479.712 783.385C480.215 783.665 480.596 784.117 480.713 784.683C480.832 785.256 480.657 785.831 480.271 786.304C478.873 788.021 476.631 789.114 474.28 788.639C472.835 788.348 471.409 787.862 469.684 786.873C466.219 784.886 463.112 781.777 461.127 778.315C460.137 776.591 459.652 775.165 459.36 773.719C458.886 771.368 459.979 769.127 461.695 767.728C462.168 767.343 462.744 767.168 463.316 767.286ZM471.37 786.074C472.537 786.648 473.551 786.962 474.577 787.169C476.273 787.511 477.985 786.736 479.109 785.357C479.256 785.176 479.257 785.049 479.244 784.987C479.23 784.918 479.173 784.801 478.982 784.695L477.415 783.822C476.78 783.468 476.357 783.233 476.012 783.089C475.684 782.951 475.497 782.927 475.338 782.943C475.179 782.96 475 783.023 474.708 783.224C474.401 783.437 474.035 783.754 473.486 784.232L471.37 786.074ZM461.926 776.629L463.768 774.514C464.246 773.965 464.563 773.599 464.775 773.291C464.977 772.999 465.04 772.821 465.056 772.662C465.073 772.503 465.048 772.315 464.911 771.988C464.767 771.643 464.532 771.22 464.178 770.584L463.304 769.018C463.198 768.827 463.081 768.769 463.013 768.755C462.95 768.742 462.824 768.743 462.643 768.891C461.264 770.015 460.488 771.727 460.831 773.423C461.037 774.448 461.351 775.463 461.926 776.629Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>
                   </svg>
                 </div>
                 <div class="detail-text-wrap">
-                  <span class="detail-label">{{ currentLang === 'ar' ? 'الرقم المجاني الموحد' : 'Toll-Free Number' }}</span>
-                  <span class="detail-val detail-phone phone-ltr" dir="ltr">{{ contactPhone }}</span>
+                  <span class="detail-label">{{ isTollFree ? (currentLang === 'ar' ? 'الرقم المجاني الموحد' : 'Toll-Free Number') : (currentLang === 'ar' ? 'الدعم عبر الهاتف' : 'Phone Support') }}</span>
+                  <a v-for="phone in contactPhoneList" :key="phone" :href="`tel:${phone}`" class="detail-val-link detail-phone phone-ltr" dir="ltr">{{ phone }}</a>
                 </div>
-              </a>
+              </div>
 
               <!-- Card 2: الدعم عبر البريد الإلكتروني -->
               <div v-if="contactEmails.length" class="contact-detail-card">
@@ -242,6 +240,9 @@ import { escapeHtml } from '../../../utils/sanitize';
 import { settingsService } from '../../../services/settingsService';
 import { firstSetting, settingsToObject } from '../../../utils/siteSettings';
 import { workingHoursFor } from '../../../domain/site/siteIdentity.js';
+import { contactEmails as emailsOf, contactPhones } from '../../../domain/site/contactDetails';
+import PhoneNumberInput from '../../../components/PhoneNumberInput.vue';
+import { phoneProblem } from '../../../utils/phone';
 import PageSkeleton from '../../../components/skeleton/PageSkeleton.vue';
 
 const { currentLang } = useLocalized();
@@ -258,14 +259,10 @@ const localizedSetting = (arKey, enKey, fallback = '') => {
   return contactSettings.value[key] || contactSettings.value[arKey] || contactSettings.value[enKey] || fallback;
 };
 
-const contactPhone = computed(() => firstSetting(contactSettings.value, 'site_contact_phone', 'support_phone', 'phone_number') || '');
-const contactEmails = computed(() => {
-  const values = [contactSettings.value.support_email, contactSettings.value.email]
-    .flatMap((value) => String(value || '').split(/[\s,;،]+/))
-    .map((value) => value.trim())
-    .filter((value) => value.includes('@'));
-  return [...new Set(values.map((value) => value.toLowerCase()))];
-});
+const contactPhoneList = computed(() => contactPhones(contactSettings.value));
+// A free or unified number (800…, 9200…) is written without a country code.
+const isTollFree = computed(() => /^(0?800|9200)/.test(contactPhoneList.value[0] || ''));
+const contactEmails = computed(() => emailsOf(contactSettings.value));
 
 // The design shows the city line in bold and the building on its own muted line.
 // When no separate details setting exists, split the address at its first comma.
@@ -374,13 +371,8 @@ const validateForm = () => {
     valid = false;
   }
 
-  if (!form.phone.trim()) {
-    errors.phone = currentLang.value === 'ar' ? 'رقم الهاتف مطلوب' : 'Phone number is required';
-    valid = false;
-  } else if (form.phone.trim().length < 8) {
-    errors.phone = currentLang.value === 'ar' ? 'رقم الهاتف غير صحيح' : 'Invalid phone number';
-    valid = false;
-  }
+  errors.phone = phoneProblem(form.phone, currentLang.value);
+  if (errors.phone) valid = false;
 
   if (!form.message.trim()) {
     errors.message = currentLang.value === 'ar' ? 'الرسالة مطلوبة' : 'Message is required';
@@ -473,6 +465,8 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
+.item-req { color: #dc2626; }
+.contact-phone-field { --phone-height: 44px; --phone-radius: 6px; --phone-border: #e2e8f0; --phone-font-weight: 400; --phone-color: #000000; }
 .contact-page {
   background-color: #ffffff;
   min-height: 100vh;
@@ -651,7 +645,7 @@ const handleSubmit = async () => {
   color: #000000;
 }
 
-.detail-val.detail-phone {
+.detail-val-link.detail-phone {
   font-size: 20px;
   font-weight: 500;
 }

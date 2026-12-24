@@ -10,6 +10,7 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { PUSH_SW_SCOPE, PUSH_SW_URL } from './pushConstants.js';
+import { registerDeviceToken, unregisterDeviceToken } from './deviceToken.js';
 
 export { PUSH_SW_SCOPE, PUSH_SW_URL };
 
@@ -70,6 +71,8 @@ export const enablePush = async () => {
   const registration = await pushRegistration();
   const token = await getToken(getMessaging(firebaseApp()), { vapidKey, serviceWorkerRegistration: registration });
   saveToken(token);
+  // The server learns this browser only for a signed-in customer; a guest's token stays local.
+  registerDeviceToken(token);
   return { status: 'granted', token };
 };
 
@@ -77,6 +80,7 @@ export const enablePush = async () => {
 export const refreshPushToken = async () => ((await pushStatus()) === 'granted' ? enablePush() : { status: await pushStatus(), token: '' });
 
 export const disablePush = async () => {
+  await unregisterDeviceToken(readToken());
   try {
     if (isPushConfigured()) await deleteToken(getMessaging(firebaseApp()));
   } catch { /* already gone */ }

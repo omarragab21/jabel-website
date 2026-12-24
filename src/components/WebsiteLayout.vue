@@ -287,9 +287,9 @@
             </div>
             <p v-if="settingsReady && localizedSiteDescription" class="footer-desc">{{ localizedSiteDescription }}</p>
 
-            <div v-if="settingsReady && (sitePhone || siteEmail || localizedSiteAddress || siteHours.length)" class="footer-contact-info">
-              <a v-if="sitePhone" :href="`tel:${sitePhone}`" class="footer-contact-link footer-phone-link" dir="ltr">{{ sitePhone }}</a>
-              <a v-if="siteEmail" :href="`mailto:${siteEmail}`" class="footer-contact-link">{{ siteEmail }}</a>
+            <div v-if="settingsReady && (sitePhones.length || siteEmails.length || localizedSiteAddress || siteHours.length)" class="footer-contact-info">
+              <a v-for="phone in sitePhones" :key="phone" :href="`tel:${phone}`" class="footer-contact-link footer-phone-link" dir="ltr">{{ phone }}</a>
+              <a v-for="email in siteEmails" :key="email" :href="`mailto:${email}`" class="footer-contact-link">{{ email }}</a>
               <span v-if="localizedSiteAddress" class="footer-contact-link">{{ localizedSiteAddress }}</span>
               <div v-if="siteHours.length" class="footer-hours" data-testid="footer-hours">
                 <span class="footer-hours-title">{{ currentLang === 'ar' ? 'ساعات العمل' : 'Working hours' }}</span>
@@ -358,7 +358,8 @@ import footerFacebookIcon from '../assets/footer-facebook.svg';
 import footerYoutubeIcon from '../assets/footer-youtube.svg';
 import { settingsService } from '../services/settingsService';
 import { productService } from '../modules/product/services/productService';
-import { firstSetting, settingsToObject } from '../utils/siteSettings';
+import { settingsToObject } from '../utils/siteSettings';
+import { contactEmails, contactPhones } from '../domain/site/contactDetails';
 import userIcon from '../assets/icons/user.svg';
 import heartAddIcon from '../assets/icons/header/heart-add.svg';
 import cartIcon from '../assets/icons/header/shopping-cart.svg';
@@ -401,8 +402,8 @@ const siteHours = siteHoursLines;
 const siteLogo = ref('/brand/jabel-logo.png');
 const footerLogo = ref('/brand/jabel-logo-white.png');
 const footerSocialIcons = { facebook: footerFacebookIcon, youtube: footerYoutubeIcon };
-const sitePhone = ref('');
-const siteEmail = ref('');
+const sitePhones = ref([]);
+const siteEmails = ref([]);
 const siteAddress = ref('');
 const socials = reactive({
   facebook: '',
@@ -524,8 +525,8 @@ const applySiteSettings = (rawSettings) => {
   const getSocialVal = (key) => getVal(key) || socialLinks[key] || '';
 
   setSiteSettings(normalized);
-  sitePhone.value = getVal('support_phone') || getVal('phone_number') || getVal('site_contact_phone') || '';
-  siteEmail.value = getVal('support_email') || getVal('email') || '';
+  sitePhones.value = contactPhones(normalized);
+  siteEmails.value = contactEmails(normalized);
   siteAddress.value = {
     ar: getVal('address_ar') || getVal('address'),
     en: getVal('address_en') || getVal('address'),
@@ -698,109 +699,9 @@ const fetchData = async () => {
     const settingsRes = settingsResult.status === 'fulfilled' ? settingsResult.value : null;
     const offers = offersResult.status === 'fulfilled' ? offersResult.value : [];
     
-    // Get settings
-    const settings = settingsRes;
-    applySiteSettings(settings);
+    // Everything the layout shows from the settings is set in applySiteSettings, whatever shape the API answers in.
+    applySiteSettings(settingsRes);
     settingsReady.value = true;
-    if (Array.isArray(settings)) {
-      const getVal = (key) => settings.find(s => s.key === key)?.value;
-      const socialSetting = getVal('social_links');
-      const socialLinks = typeof socialSetting === 'string'
-        ? (() => { try { return JSON.parse(socialSetting); } catch { return {}; } })()
-        : (socialSetting && typeof socialSetting === 'object' ? socialSetting : {});
-      const getSocialVal = (key) => getVal(key) || socialLinks[key] || '';
-      
-      const isIrisAsset = (val) => {
-        if (!val) return false;
-        const str = String(val).toLowerCase();
-        return (
-          str.includes('iris') ||
-          str.includes('t3jcwn2n2rvkxvcva') ||
-          str.includes('dobvpg934hatbpm5') ||
-          str.includes('yugdc4mk4vmsf6el')
-        );
-      };
-
-      freeDeliveryThreshold.value = getVal('free_delivery_threshold') ?? 0;
-      
-      sitePhone.value = getVal('support_phone') || getVal('phone_number') || getVal('site_contact_phone') || '';
-      siteEmail.value = getVal('support_email') || getVal('email') || '';
-      siteAddress.value = {
-        ar: getVal('address_ar') || getVal('address'),
-        en: getVal('address_en') || getVal('address')
-      };
-
-      socials.facebook = getSocialVal('facebook');
-      socials.instagram = getSocialVal('instagram');
-      socials.twitter = getSocialVal('twitter') || getSocialVal('x_twitter') || getSocialVal('x_link');
-      socials.x = getSocialVal('x_twitter') || getSocialVal('twitter') || getSocialVal('x_link');
-      socials.x_twitter = getSocialVal('x_twitter') || getSocialVal('twitter') || getSocialVal('x_link');
-      socials.linkedin = getSocialVal('linkedin');
-      socials.youtube = getSocialVal('youtube');
-      socials.snapchat = getSocialVal('snapchat');
-      socials.tiktok = getSocialVal('tiktok');
-      socials.whatsapp = getSocialVal('whatsapp') || getVal('whatsapp_url');
-
-      const faviconVal = getVal('favicon');
-      const logoVal = getVal('logo');
-      const footerLogoVal = getVal('footer_logo');
-      const resolveAssetUrl = (value, fallback) => {
-        const cleaned = [...String(value ?? '')].filter((char) => {
-          const code = char.charCodeAt(0);
-          return code > 31 && code !== 127;
-        }).join('').trim();
-        if (!cleaned || /^(javascript|data|vbscript|file|blob):/i.test(cleaned.replace(/\s+/g, ''))) return fallback;
-        if (/^\/(?![/\\])/.test(cleaned) || /^https?:\/\//i.test(cleaned)) return cleaned;
-        if (cleaned.startsWith('//') || cleaned.startsWith('/\\')) return fallback;
-        return `${api.defaults.baseURL.replace('/api', '')}/storage/${cleaned.replace(/^[\\/]+/, '')}`;
-      };
-      
-      if (logoVal && !isIrisAsset(logoVal)) {
-        siteLogo.value = resolveAssetUrl(logoVal, '/brand/jabel-logo.png');
-      } else {
-        siteLogo.value = '/brand/jabel-logo.png';
-      }
-
-      if (footerLogoVal && !isIrisAsset(footerLogoVal)) {
-        footerLogo.value = resolveAssetUrl(footerLogoVal, '/brand/jabel-logo-white.png');
-      } else {
-        footerLogo.value = '/brand/jabel-logo-white.png';
-      }
-
-      // Update Favicon (Jabel favicon, ignore legacy Iris)
-      const finalFavicon = (faviconVal && !isIrisAsset(faviconVal))
-        ? resolveAssetUrl(faviconVal, '/brand/jabel-icon.png')
-        : '/brand/jabel-icon.png';
-
-      const faviconLink = document.querySelector("link[rel~='icon']");
-      if (faviconLink) {
-        faviconLink.href = finalFavicon;
-      }
-    } else if (settings && typeof settings === 'object') {
-      // The Site API returns settings as a flat object with a nested social_links map.
-      const normalizedSettings = settingsToObject(settings);
-      const pick = (...keys) => firstSetting(normalizedSettings, ...keys) || '';
-      freeDeliveryThreshold.value = pick('free_delivery_threshold') ?? 0;
-      sitePhone.value = pick('support_phone', 'phone_number', 'site_contact_phone');
-      siteEmail.value = pick('support_email', 'email');
-      siteAddress.value = {
-        ar: pick('address_ar', 'address'),
-        en: pick('address_en', 'address'),
-      };
-      socials.facebook = pick('facebook');
-      socials.instagram = pick('instagram');
-      socials.twitter = pick('twitter', 'x_twitter', 'x_link');
-      socials.x = pick('x_twitter', 'twitter', 'x_link');
-      socials.x_twitter = pick('x_twitter', 'twitter', 'x_link');
-      socials.linkedin = pick('linkedin');
-      socials.youtube = pick('youtube');
-      socials.snapchat = pick('snapchat');
-      socials.tiktok = pick('tiktok');
-      // Only the WhatsApp link set in the dashboard (whatsapp, or its older key whatsapp_url): clearing it hides the
-      // icon (no fallback to the support phone).
-      socials.whatsapp = pick('whatsapp', 'whatsapp_url');
-    }
-
     // Get the latest active offer from the supported Site API.
     const validOffers = (Array.isArray(offers) ? offers : []).filter(isOfferActive);
 
@@ -1360,18 +1261,20 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* Language Toggle Button */
+/* Language Toggle Button (Figma «lang-toggle»: 64x26, black border, whatever the brand colour is). */
 .lang-toggle-btn {
   box-sizing: border-box;
   display: flex;
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  padding: 4px 12px;
+  /* 4px 12px in Figma, where the 1px border is drawn inside the padding. */
+  padding: 3px 11px;
+  flex: none;
   width: 64px;
   height: 26px;
   background: transparent;
-  border: 1px solid var(--color-brand-primary, #000000);
+  border: 1px solid #000000;
   border-radius: 4px;
   cursor: pointer;
   font-family: 'IBM Plex Sans Arabic', sans-serif;
@@ -1380,21 +1283,12 @@ onUnmounted(() => {
   font-size: 12px;
   line-height: 18px;
   color: #000000;
+  white-space: nowrap;
   transition: background 0.2s ease, opacity 0.2s ease;
 }
 
 .lang-toggle-btn:hover {
   background: rgba(0, 0, 0, 0.05);
-}
-
-/* Line Divider */
-.nav-divider-line {
-  box-sizing: border-box;
-  width: 1px;
-  height: 20px;
-  background: var(--color-brand-primary, #000000);
-  display: inline-block;
-  flex-shrink: 0;
 }
 
 /* Nav Icons Group */

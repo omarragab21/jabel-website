@@ -1,3 +1,5 @@
+import { withoutHidden } from '../domain/site/contactDetails.js';
+
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const hasValue = (value) => value !== undefined && value !== null && value !== '';
@@ -64,12 +66,14 @@ export const settingsToObject = (data) => {
 
   // Always expose the social map in the same normalized shape as the
   // dashboard, even when the API returns it as [] or a JSON string.
-  source.social_links = SOCIAL_KEYS.reduce((links, key) => {
-    if (hasValue(source[key])) links[key] = source[key];
+  // Fields the admin switched off are emptied here, once, for every page and theme.
+  const visible = withoutHidden(source);
+  visible.social_links = SOCIAL_KEYS.reduce((links, key) => {
+    if (hasValue(visible[key])) links[key] = visible[key];
     return links;
   }, {});
 
-  return source;
+  return visible;
 };
 
 export const firstSetting = (settings, ...keys) => {

@@ -105,6 +105,12 @@ export const profileService = {
     return api.put('/v1/website/profile/password', payload).then(unwrap);
   },
 
+  /** Cancels a pending or processing order (POST /v1/website/orders/{id}/cancel); the paid amount goes back to the wallet. */
+  cancelOrder(id, reason = '') {
+    const body = String(reason || '').trim() ? { reason: String(reason).trim().slice(0, 500) } : {};
+    return api.post(`/v1/website/orders/${encodeURIComponent(String(id))}/cancel`, body).then(unwrap);
+  },
+
   /** Removes the customer's avatar (DELETE /v1/website/profile/avatar). */
   deleteAvatar() {
     return api.delete('/v1/website/profile/avatar').then(unwrap);

@@ -38,9 +38,7 @@
             <span class="phone-flag" aria-hidden="true">{{ phoneCountryObj.flag }}</span>
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="phone-chevron"><polyline points="6 9 12 15 18 9"></polyline></svg>
             <select v-model="addressForm.phoneCountry" class="phone-country-select" :aria-label="t('auth.country')">
-              <option v-for="c in countries" :key="c.code" :value="c.code">
-                {{ c.dialCode }} {{ c.flag }} - {{ locale === 'ar' ? c.nameAr : c.nameEn }}
-              </option>
+              <option v-for="c in phoneCountries" :key="c.code" :value="c.code">{{ c.label }}</option>
             </select>
             <span class="phone-divider"></span>
           </div>
@@ -53,6 +51,7 @@
             required 
           />
         </div>
+        <span v-if="phoneError" class="add-address-error" role="alert" data-testid="address-phone-error">{{ phoneError }}</span>
       </div>
 
       <!-- Frame 12: المدينة والمنطقة -->
@@ -133,9 +132,9 @@
 </template>
 
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { countries, findCountryByCode } from '../data/countries'
+import { countryOptions, findCountryByCode, validatePhoneByCountry } from '../data/countries'
 import { DEFAULT_PHONE_COUNTRY, joinPhone, splitPhone } from '../utils/phone'
 import { defaultCityOptions, regionsForCity, joinCityRegion, regionFromCityPart } from '../data/jordanPlaces'
 import { placeLabel as placeLabelFor } from '../utils/placeLabels'
@@ -153,10 +152,13 @@ const emit = defineEmits(['close', 'save'])
 
 const { t, locale } = useI18n()
 const phoneCountryObj = computed(() => findCountryByCode(addressForm.phoneCountry))
+const phoneCountries = computed(() => countryOptions(locale.value === 'en' ? 'en' : 'ar'))
 const placeLabel = (name) => placeLabelFor(name, locale.value)
 const isEdit = computed(() => Boolean(props.address?.id))
 
 const addressForm = reactive({ name: '', full_name: '', phone: '', phoneCountry: DEFAULT_PHONE_COUNTRY, city: '', region: '', address: '', notes: '', is_default: false })
+const phoneError = ref('')
+watch(() => [addressForm.phone, addressForm.phoneCountry], () => { phoneError.value = '' })
 
 const fillFrom = (addr) => {
   if (!addr) {
@@ -211,6 +213,8 @@ const onCityChange = () => {
 const close = () => emit('close')
 
 const submit = () => {
+  phoneError.value = validatePhoneByCountry(addressForm.phone, addressForm.phoneCountry, locale.value) || ''
+  if (phoneError.value) return
   const formattedPhone = joinPhone(addressForm.phoneCountry, addressForm.phone)
   emit('save', {
     name: addressForm.full_name,
@@ -226,6 +230,7 @@ const submit = () => {
 </script>
 
 <style scoped>
+.add-address-error { color: #dc2626; font-size: 13px; line-height: 1.5; }
 /* ==========================================================================
    Add / Edit Address Modal (Figma add-address-modal exact pixel-perfect)
    ========================================================================== */

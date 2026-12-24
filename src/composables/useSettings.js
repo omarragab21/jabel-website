@@ -44,7 +44,8 @@ const normalizeSettings = (data) => {
   if (settingsObj.vat_percentage !== undefined) {
     settingsObj.tax_rate = vatPercentage(settingsObj.vat_percentage, settingsObj.tax_rate);
   }
-  if (settingsObj.site_contact_phone !== undefined) {
+  // The dashboard edits support_phone; site_contact_phone is its older copy.
+  if (!settingsObj.support_phone && settingsObj.site_contact_phone) {
     settingsObj.support_phone = settingsObj.site_contact_phone;
   }
   if (settingsObj.social_links && typeof settingsObj.social_links === 'object') {

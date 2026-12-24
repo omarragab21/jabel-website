@@ -1,6 +1,7 @@
 import { watchEffect } from 'vue';
 import { siteIdentity, siteNameText, siteSeo } from '../store/siteIdentity.js';
 import { absoluteImageUrl } from '../domain/site/seoMeta.js';
+import { contactEmails, contactPhones } from '../domain/site/contactDetails.js';
 
 // The first filled value. `siteWide` pages (the home page) let the dashboard's SEO text win over the page's own text;
 // every other page keeps its own text and uses the dashboard's only where it has none.
@@ -126,8 +127,8 @@ export function getStoreSchema(settings = {}, origin = '') {
     'logo': logo,
     'url': origin,
   };
-  const phone = text(settings?.support_phone) || text(settings?.site_contact_phone);
-  const email = text(settings?.support_email) || text(settings?.email);
+  const phone = contactPhones(settings)[0];
+  const email = contactEmails(settings)[0];
   if (phone) schema.telephone = phone;
   if (email) schema.email = email;
   if (address) schema.address = { '@type': 'PostalAddress', 'streetAddress': address, 'addressCountry': 'JO' };

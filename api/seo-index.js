@@ -3,6 +3,9 @@
 // vercel.json sends every page request here; static files (assets, images, sitemap...) never reach it.
 // If the settings cannot be read the unchanged page shell is served, so the site never depends on this function.
 import { renderSeoHtml } from '../src/domain/site/seoHtml.js';
+import { closedPageHtml } from '../src/domain/site/closedPage.js';
+import { isSiteBlocked } from '../src/domain/site/siteStatus.js';
+import { settingsToObject } from '../src/utils/siteSettings.js';
 
 export const config = { runtime: 'edge' };
 
@@ -33,7 +36,15 @@ export default async function handler(request) {
   let html = shell;
   try {
     const settings = await fetchSettings();
-    if (settings) html = renderSeoHtml(shell, settings, { origin: url.origin, pathname: url.pathname });
+    // Closed in the dashboard: the site itself is not sent at all, whatever address was asked for.
+    if (settings && isSiteBlocked(settingsToObject(settings))) {
+      return new Response(closedPageHtml(settingsToObject(settings)), {
+        status: 503,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '300', 'X-Robots-Tag': 'noindex' },
+      });
+    }
+    // The mark tells the app the site was live a moment ago, so it opens at once (src/domain/site/siteGate.js).
+    if (settings) html = renderSeoHtml(shell, settings, { origin: url.origin, pathname: url.pathname }).replace('</head>', `<meta name="site-live" content="${Date.now()}" />\n</head>`);
   } catch {
     html = shell;
   }
@@ -42,8 +53,8 @@ export default async function handler(request) {
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      // A change saved in the dashboard reaches the link previews within a minute.
-      'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
+      // A change saved in the dashboard (the SEO text, or closing the site) is served within a minute.
+      'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=30',
     },
   });
 }

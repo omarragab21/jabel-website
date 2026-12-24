@@ -120,8 +120,9 @@ export function useCheckoutData({
     }
   };
 
+  // True when the payload really carries the shipping settings (a 200 with data: null / {} / no shipping field does not).
   const applySiteSettings = (rawSettings) => {
-    if (!rawSettings) return;
+    if (!rawSettings) return false;
     const siteSettings = settingsToObject(rawSettings);
     const threshold = firstSetting(siteSettings, 'free_delivery_threshold');
     const shipping = firstSetting(siteSettings, 'default_shipping_cost', 'shipping_cost');
@@ -134,6 +135,7 @@ export function useCheckoutData({
     if (threshold !== undefined) freeDeliveryThreshold.value = numericSetting(threshold, freeDeliveryThreshold.value);
     if (shipping !== undefined) shippingCost.value = numericSetting(shipping, shippingCost.value);
     if (vat !== undefined) taxRate.value = vatPercentage(vat, taxRate.value);
+    return shipping !== undefined && shipping !== null && shipping !== '';
   };
 
   const fetchSettings = async () => {
@@ -145,8 +147,7 @@ export function useCheckoutData({
     try {
       // VAT and shipping decide the total: always fetch the current values with a generous timeout.
       const response = await settingsService.getSettings({ retries: 1, cache: false, timeout: 10000 });
-      applySiteSettings(response);
-      settingsFromServer.value = true;
+      settingsFromServer.value = applySiteSettings(response) === true;
     } catch (error) {
       // Keep the seeded/store settings when the public settings endpoint is unavailable.
       console.warn('Checkout settings unavailable; using checkout defaults', error?.message);

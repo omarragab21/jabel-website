@@ -163,18 +163,14 @@
                 <!-- field-phone -->
                 <div class="field-group field-phone">
                   <label class="field-label">{{ t('checkout.mobile_number') }}</label>
-                  <div class="phone-input-wrapper">
-                    <span class="phone-country-code">+962</span>
-                    <div class="phone-line-divider"></div>
-                    <input 
-                      type="tel" 
-                      v-model="customerInfo.phone" 
-                      class="phone-input-field" 
-                      placeholder="5XXXXXXXX" 
-                      dir="ltr"
-                      required 
-                    />
-                  </div>
+                  <PhoneNumberInput
+                    v-model="customerInfo.phone"
+                    class="checkout-phone-field"
+                    :error="Boolean(otherPhoneError)"
+                    :dir="currentLocale === 'en' ? 'ltr' : 'rtl'"
+                    :country-label="t('auth.country')"
+                  />
+                  <span v-if="otherPhoneError" class="checkout-phone-error" role="alert">{{ otherPhoneError }}</span>
                 </div>
 
                 <!-- Frame 12: Dual row for City and Region -->
@@ -268,16 +264,52 @@
           <!-- Step 3: Payment Method (Figma 1:1 Design) -->
           <div v-if="currentStep === 3" class="step-payment-step fadeIn">
             <div class="payment-content-area">
-              <!-- Card 2: Cash on Delivery (COD) -->
-              <div 
-                class="payment-method-card" 
-                :class="{ active: selectedPayment === 'cod' }" 
-                @click="selectedPayment = 'cod'"
+              <!-- The customer's wallet: shown when there is a balance; selectable when it pays the whole order -->
+              <div
+                v-if="walletBalance > 0"
+                class="payment-method-card wallet-method-card"
+                :class="{ active: useWallet, disabled: !walletCanPayAll }"
+                role="radio"
+                :aria-checked="useWallet"
+                :aria-disabled="!walletCanPayAll"
+                :tabindex="walletCanPayAll ? 0 : -1"
+                data-testid="checkout-wallet-card"
+                @click="chooseWallet"
+                @keydown.enter.prevent="chooseWallet"
+                @keydown.space.prevent="chooseWallet"
               >
                 <div class="card-header">
                   <div class="header-right">
-                    <div class="radio-btn" :class="{ selected: selectedPayment === 'cod' }">
-                      <div v-if="selectedPayment === 'cod'" class="radio-inner-dot"></div>
+                    <div class="radio-btn" :class="{ selected: useWallet }">
+                      <div v-if="useWallet" class="radio-inner-dot"></div>
+                    </div>
+                    <span class="method-title">{{ t('checkout.payment_methods.wallet') }}</span>
+                  </div>
+                  <div class="method-icon-container">
+                    <img :src="walletIcon" alt="" width="24" height="24" />
+                  </div>
+                </div>
+                <div class="card-content">
+                  <div class="method-desc-row">
+                    <span class="method-desc-text" data-testid="checkout-wallet-balance">{{ t('checkout.wallet_balance_line') }}: <PriceText :value="walletBalance" :currency="currency" /></span>
+                  </div>
+                  <div v-if="!walletCanPayAll" class="method-desc-row">
+                    <span class="method-desc-text wallet-short-note" data-testid="checkout-wallet-short">{{ t('checkout.wallet_not_enough') }}</span>
+                  </div>
+                  <div v-else-if="useWallet" class="wallet-fully-paid" data-testid="checkout-wallet-paid">{{ t('checkout.fully_paid_by_wallet') }}</div>
+                </div>
+              </div>
+
+              <!-- Card 2: Cash on Delivery (COD) -->
+              <div 
+                class="payment-method-card" 
+                :class="{ active: !useWallet && selectedPayment === 'cod' }" 
+                @click="chooseCod"
+              >
+                <div class="card-header">
+                  <div class="header-right">
+                    <div class="radio-btn" :class="{ selected: !useWallet && selectedPayment === 'cod' }">
+                      <div v-if="!useWallet && selectedPayment === 'cod'" class="radio-inner-dot"></div>
                     </div>
                     <span class="method-title">{{ t('checkout.payment_methods.cash_on_delivery') }}</span>
                   </div>
@@ -328,6 +360,13 @@
                           <span class="review-item-sku">{{ prod.sku }}</span>
                           <SelectedOptionsChips v-if="prod.options?.length" :options="prod.options" :label="L('المواصفات المختارة', 'Selected options')" />
                           <span v-else class="review-item-specs">{{ prod.specs }}</span>
+                          <span v-if="prod.free" class="review-item-free" data-testid="review-item-free">{{ freeTag(prod.free, currentLocale === 'ar' ? 'ar' : 'en') }}</span>
+                          <span v-for="addon in prod.addons" :key="addon.id" class="review-item-addon" data-testid="review-item-addon">
+                            <span class="review-item-addon-name">{{ addon.name }}</span>
+                            <bdi v-if="addon.unit_price" class="review-item-addon-price" dir="ltr">+{{ formatPrice(addon.unit_price) }} × {{ prod.quantity }}</bdi>
+                            <span v-if="addon.input_value" class="review-item-addon-text">«<bdi>{{ addon.input_value }}</bdi>»</span>
+                          </span>
+                          <span v-if="prod.note" class="review-item-note" data-testid="review-item-note">{{ L('ملاحظة:', 'Note:') }} {{ prod.note }}</span>
                         </div>
 
                         <!-- Quantity display box -->
@@ -368,6 +407,24 @@
                   <span class="review-address-line">{{ reviewCustomerCity }}</span>
                   <span class="review-address-line">{{ reviewCustomerAddress }}</span>
                 </div>
+              </div>
+
+              <!-- Order note: the one written in the cart, still editable before confirming. -->
+              <div class="review-card-box" data-testid="review-order-note">
+                <div class="review-section-header">
+                  <label class="section-title" for="review-order-note">{{ L('ملاحظة على الطلب (اختياري)', 'Order note (optional)') }}</label>
+                </div>
+                <div class="review-divider-line"></div>
+                <textarea
+                  id="review-order-note"
+                  class="review-order-note-input"
+                  rows="3"
+                  :maxlength="ORDER_NOTE_MAX"
+                  :value="cartState.orderNote"
+                  :placeholder="L('مثال: أرجو الاتصال قبل التوصيل', 'e.g. Please call before delivery')"
+                  data-testid="review-order-note-input"
+                  @input="cartState.setOrderNote($event.target.value)"
+                ></textarea>
               </div>
 
               <!-- Card 3: ReviewSectionCard (Payment Method) -->
@@ -446,6 +503,9 @@
                   <div class="receipt-product-name-qty">
                     {{ item.name }} <bdi class="receipt-qty" :dir="currentLocale === 'ar' ? 'rtl' : 'ltr'">×{{ item.quantity || 1 }}</bdi>
                     <SelectedOptionsChips v-if="item.options?.length" :options="item.options" compact />
+                    <span v-for="addon in (item.addons || [])" :key="addon.id" class="receipt-addon" data-testid="receipt-item-addon">
+                      + {{ addon.name }}<template v-if="addon.input_value">: «<bdi>{{ addon.input_value }}</bdi>»</template>
+                    </span>
                   </div>
                   <div class="price-unit receipt-price-unit">
                     <CurrencyText class="riyal-icon receipt-riyal currency-text" aria-hidden="true" style="font-size: 14px" />
@@ -606,7 +666,7 @@
 
 <script setup>
 import { readableMessage } from '../../../utils/apiMessages';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -623,6 +683,8 @@ import { isLoadFailure, statusText } from '../../../domain/site/statusStates';
 import { useCheckoutStore } from '../store/checkoutStore';
 import { defaultCityOptions, regionsForCity, joinCityRegion } from '../../../data/jordanPlaces';
 import AddressModal from '../../../components/AddressModal.vue';
+import PhoneNumberInput from '../../../components/PhoneNumberInput.vue';
+import { phoneProblem } from '../../../utils/phone';
 import { profileService } from '../../profile/services/profileService';
 import { placeLabel as placeLabelFor } from '../../../utils/placeLabels';
 import checkoutService from '../services/checkoutService';
@@ -640,9 +702,13 @@ import {
 import { trackPurchase } from '../../../utils/metaPixel';
 import { formatPrice as formatPriceBase, formatPriceWithCurrency } from '../../../utils/price';
 import PriceText from '../../../components/PriceText.vue';
+import walletIcon from '../../../assets/wallet.svg';
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue';
 import { describeSelectedOptions } from '../../../domain/product/productOptions';
 import { describeOrderItems, mergeOrderItems } from '../../../domain/order/orderOptions';
+import { ORDER_NOTE_MAX, attachLineNotes, orderNotesText } from '../../../domain/cart/cartNotes.js';
+import { lineAddons } from '../../../domain/cart/cartAddons.js';
+import { freeTag, lineFreeItems } from '../../../domain/offers/buyGetFree.js';
 import { useOfferQuote } from '../composables/useOfferQuote';
 import { logPayment } from '../../../utils/terminalLogger.js';
 import { summaryRows } from '../../../domain/cart/summaryRows.js';
@@ -791,11 +857,16 @@ const saveNewAddress = async (payload) => {
   }
 };
 
+const otherPhoneError = ref('');
+watch(() => customerInfo.value.phone, () => { otherPhoneError.value = ''; });
+
 const handleAddressSubmit = async () => {
   if (!customerInfo.value.name || !customerInfo.value.phone || !customerInfo.value.address || !customerInfo.value.city) {
     dialog.alert(t('checkout.required_fields'), { type: 'warning' });
     return;
   }
+  otherPhoneError.value = phoneProblem(customerInfo.value.phone, locale.value);
+  if (otherPhoneError.value) return;
   await nextStep();
 };
 
@@ -875,6 +946,7 @@ const {
   grandTotal,
   walletPayment,
   remainingAmount,
+  walletCanPayAll,
   effectivePaymentMethod,
 } = useCheckoutTotals({
   cartState,
@@ -935,6 +1007,9 @@ const displayReviewItems = computed(() => {
       sku: item.sku || item.model_number || item.model || '',
       specs: getReviewItemSpecs(item),
       options: itemOptions(item),
+      note: item.note || '',
+      addons: lineAddons(item),
+      free: item.unavailable ? 0 : lineFreeItems(item).free,
       quantity: item.quantity || 1,
       price: getItemPriceWithDiscount(item, cartState.items) || item.price || 0,
       image: getImageUrl(item.image || item.images?.[0], item.id)
@@ -952,11 +1027,16 @@ const reviewCustomerCity = computed(() => {
 });
 const reviewCustomerAddress = computed(() => customerInfo.value.address || '');
 
-const reviewPaymentMethod = computed(() => ({
-  type: 'cod',
-  title: t('checkout.payment_methods.cash_on_delivery'),
-  sub: t('checkout.cod_sub'),
-}));
+const reviewPaymentMethod = computed(() => (effectivePaymentMethod.value === 'wallet'
+  ? { type: 'wallet', title: t('checkout.payment_methods.wallet'), sub: t('checkout.fully_paid_by_wallet') }
+  : {
+    type: 'cod',
+    title: t('checkout.payment_methods.cash_on_delivery'),
+    sub: t('checkout.cod_sub'),
+  }));
+
+const chooseWallet = () => { if (walletCanPayAll.value) useWallet.value = true; };
+const chooseCod = () => { useWallet.value = false; selectedPayment.value = 'cod'; };
 
 const { applyCoupon, removeCoupon, restoreCoupon } = useCheckoutCoupons({
   cartState,
@@ -1026,7 +1106,7 @@ const receiptCustomerAddress = computed(() => {
   const addr = customerInfo.value.address || '';
   return currentLocale.value === 'ar' ? `${city}، ${addr}` : `${city}, ${addr}`;
 });
-const receiptPaymentMethodText = computed(() => t('checkout.payment_methods.cash_on_delivery'));
+const receiptPaymentMethodText = computed(() => (effectivePaymentMethod.value === 'wallet' ? t('checkout.payment_methods.wallet') : t('checkout.payment_methods.cash_on_delivery')));
 
 const summaryPrimaryButtonText = computed(() => {
   if (currentStep.value === 2) {
@@ -1172,19 +1252,22 @@ const buildOrderData = () => {
     coupon_code: discountAmount.value > 0 ? (appliedCoupon.value?.code || couponCode.value?.trim() || null) : null,
     notes: (discountAmount.value > 0 && (appliedCoupon.value?.code || couponCode.value?.trim())
       ? `Coupon: ${appliedCoupon.value?.code || couponCode.value.trim()}. `
-      : '') + (customerInfo.value.notes || ''),
+      : '') + orderNotesText(cartState.orderNote, customerInfo.value.notes),
     is_gift: isGift.value,
     gift_message: isGift.value ? giftMessage.value : null,
     ...(offerId ? { offer_id: offerId } : {}),
     // The API rejects a product listed twice, so option lines of one product
     // become a single item; their chosen options go in that item's `description`.
-    items: describeOrderItems(mergeOrderItems(cartState.items.map(item => ({
+    // Each product line's note follows its options in that item's description.
+    items: attachLineNotes(describeOrderItems(mergeOrderItems(cartState.items.map(item => ({
       product_id: item.variant_id ?? item.id,
       name: item.name || item.name_en || item.name_ar || undefined,
       quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
       unit_price: getItemUnitPrice(item, cartState.items),
       ...(item.offer_id ? { offer_id: Number(item.offer_id) } : {}),
-    }))), cartState.items, locale.value === 'en' ? 'en' : 'ar')
+      // Gift wrapping and other add-ons of the line, sent as items[].addons.
+      ...(lineAddons(item).length ? { addons: lineAddons(item) } : {}),
+    }))), cartState.items, locale.value === 'en' ? 'en' : 'ar'), cartState.items, locale.value === 'en' ? 'en' : 'ar')
   };
 };
 
@@ -1299,6 +1382,7 @@ const confirmOrder = async () => {
       id: it.id,
       name: it.name,
       options: it.options,
+      addons: it.addons,
       quantity: it.quantity,
       // Review prices are already line totals (price × quantity).
       lineTotal: it.price,

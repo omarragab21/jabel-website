@@ -52,6 +52,11 @@
                   <span v-if="discountText" class="detail-discount-badge" dir="ltr" data-testid="detail-discount-badge">{{ discountText }}</span>
                 </div>
                 <span class="vat-tag">{{ locale === 'ar' ? 'شامل ضريبة القيمة المضافة' : 'Includes VAT' }}</span>
+                <!-- "Buy X get Y free": the free pieces are counted from the quantity put in the cart -->
+                <div v-if="buyGetText" class="buy-get-offer" data-testid="detail-buy-get">
+                  <span class="buy-get-badge">{{ buyGetText }}</span>
+                  <span class="buy-get-hint">{{ buyGetHintText }}</span>
+                </div>
               </div>
               <div class="stock-pill" :class="isProductInStock ? 'is-in-stock' : 'is-out-stock'">
                 <span class="stock-dot"></span>
@@ -104,6 +109,17 @@
             <!-- Divider Line: only under the features list, when there is one -->
             <div v-if="productFeatures.length > 0" class="section-divider"></div>
 
+            <!-- Optional extras the shop offers with this variant (e.g. gift wrapping), priced per unit -->
+            <AddonChoices
+              v-if="addonOptions.length"
+              v-model="chosenAddons"
+              class="product-addons"
+              :options="addonOptions"
+              :lang="locale"
+              :currency="currency"
+              :show-errors="addonErrorsShown"
+            />
+
             <!-- Purchase Actions: Quantity + Add to Cart -->
             <div class="purchase-actions-bar">
               <div class="qty-control-box">
@@ -127,8 +143,11 @@
           </div>
 </template>
 <script setup>
-import { computed, toRefs } from 'vue';
-import { discountBadgeText } from '../../../domain/product/productDiscount';
+import { computed, ref, toRefs, watch } from 'vue';
+import AddonChoices from '../../../components/AddonChoices.vue';
+import { addonInputProblem, productAddonOptions } from '../../../domain/cart/cartAddons';
+import { discountBadgeText, productBuyGetText } from '../../../domain/product/productDiscount';
+import { buyGetHint, buyGetRuleOf } from '../../../domain/offers/buyGetFree.js';
 import { brandName, brandProductsLink, productBrand } from '../../../domain/brand/siteBrand';
 import WishlistHeart from '../../../components/WishlistHeart.vue';
 import shareIcon from '../../../assets/pd-share.svg';
@@ -157,8 +176,35 @@ const shownPrice = computed(() => bundleDeal.value?.price ?? currentPrice.value)
 const hasDiscount = computed(() => Number(product.value?.price) > Number(shownPrice.value));
 // The same badge the product card shows ("-20%", or the amount saved), for the chosen variant.
 const discountText = computed(() => discountBadgeText(product.value, locale.value));
+const buyGetText = computed(() => (buyGetRuleOf(product.value) ? productBuyGetText(product.value, locale.value) : ''));
+const buyGetHintText = computed(() => buyGetHint(buyGetRuleOf(product.value), locale.value));
 const increaseQuantity = () => emit('update:quantity', quantity.value + 1);
 const decreaseQuantity = () => emit('update:quantity', quantity.value > 1 ? quantity.value - 1 : quantity.value);
-const handleAddToCart = () => emit('add-to-cart');
+// Add-ons of the chosen variant. Switching variant keeps the ticks the new variant also offers.
+const addonOptions = computed(() => productAddonOptions(product.value));
+const chosenAddons = ref([]);
+const addonErrorsShown = ref(false);
+watch(addonOptions, (options) => {
+  const offered = new Set(options.map((option) => option.id));
+  chosenAddons.value = chosenAddons.value.filter((addon) => offered.has(Number(addon.id)));
+  addonErrorsShown.value = false;
+});
+const handleAddToCart = () => {
+  const lang = locale.value === 'en' ? 'en' : 'ar';
+  const invalid = chosenAddons.value.some((addon) => addonInputProblem(addonOptions.value.find((option) => option.id === Number(addon.id)), addon.draft ?? addon.input_value, lang));
+  if (invalid) {
+    addonErrorsShown.value = true;
+    return;
+  }
+  addonErrorsShown.value = false;
+  emit('add-to-cart', chosenAddons.value.map(({ draft: _draft, ...addon }) => addon));
+};
 const selectedOptionName = (group) => group.options.find((option) => option.id === props.optionSelection[group.key])?.name || '';
 </script>
+
+<style scoped>
+.product-addons { margin-bottom: 16px; }
+.buy-get-offer { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
+.buy-get-badge { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #e8f5e9; color: #2e7d32; font-size: 13px; font-weight: 700; }
+.buy-get-hint { color: #4b5563; font-size: 12px; }
+</style>

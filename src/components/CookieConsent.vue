@@ -898,4 +898,8 @@ defineExpose({
 .fade-leave-to {
   opacity: 0;
 }
+/* The sign-in window sits on top of the page: the banner steps out of its way (it comes back when the window closes). */
+body.auth-modal-open .jabel-cookie-consent {
+  visibility: hidden;
+}
 </style>

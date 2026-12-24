@@ -333,8 +333,9 @@ const selectVariantById = (variantId) => {
 const isOptionInStock = (groupKey, optionId) => optionHasStock(variantModel.value, groupKey, optionId);
 
 // The line is the chosen variant: its id is what the order carries, and each variant is its own cart line.
-const handleAddToCart = () => {
-  const payload = { ...product.value };
+// `addons`: the extras ticked on the page (gift wrapping...), kept on the line as cart_addons.
+const handleAddToCart = (addons = []) => {
+  const payload = { ...product.value, ...(Array.isArray(addons) && addons.length ? { cart_addons: addons } : {}) };
   const variantId = payload.variant_id;
   cartState.addToCart(payload, quantity.value, variantModel.value.hasChoices && variantId ? { variant: variantId } : selectedAttributes.value);
 };

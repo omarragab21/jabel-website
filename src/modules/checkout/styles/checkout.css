@@ -728,64 +728,19 @@
   color: #64748B;
 }
 
-/* Phone input container */
-.phone-input-wrapper {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  align-items: center;
-  padding: 0px 16px;
-  width: 100%;
-  height: 44px;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 6px;
-  transition: border-color 0.2s ease;
+/* Phone field (components/PhoneNumberInput.vue) in the size of the other inputs */
+.checkout-phone-field {
+  --phone-height: 44px;
+  --phone-radius: 6px;
+  --phone-border: #E2E8F0;
+  --phone-font-weight: 400;
+  --phone-color: #000000;
 }
 
-.phone-input-wrapper:focus-within {
-  border-color: #000000;
-}
-
-.phone-country-code {
-  font-family: 'IBM Plex Sans Arabic', sans-serif;
-  font-style: normal;
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 21px;
-  color: #000000;
-  direction: ltr;
-  user-select: none;
-}
-
-.phone-line-divider {
-  box-sizing: border-box;
-  width: 1px;
-  height: 16px;
-  background: #E2E8F0;
-  margin: 0 10px;
-}
-
-.phone-input-field {
-  border: none;
-  outline: none;
-  background: transparent;
-  width: 100%;
-  font-family: 'IBM Plex Sans Arabic', sans-serif;
-  font-style: normal;
-  font-weight: 400;
-  font-size: 14px;
-  line-height: 21px;
-  color: #000000;
-  direction: ltr;
-  text-align: left;
-}
-
-:root[dir='rtl'] .phone-input-field { text-align: right; }
-
-.phone-input-field::placeholder {
-  color: #64748B;
+.checkout-phone-error {
+  color: #DC2626;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 /* Dual Column Row for City and Region */
@@ -1045,6 +1000,19 @@
 .payment-method-card:hover {
   border-color: #CBD5E1;
 }
+
+/* The wallet card: the whole order can be paid from it only when the balance is enough. */
+.payment-method-card.wallet-method-card.active {
+  border-color: #267B00;
+  box-shadow: 0 0 0 1px #267B00 inset;
+}
+.payment-method-card.wallet-method-card.disabled {
+  cursor: not-allowed;
+  background: #F8FAFC;
+}
+.payment-method-card.wallet-method-card.disabled:hover { border-color: #E2E8F0; }
+.payment-method-card .wallet-short-note { color: #B45309; }
+.payment-method-card .method-icon-container img { width: 24px; height: 24px; }
 
 .payment-method-card.card-credit {
   min-height: 109px;
@@ -3220,3 +3188,64 @@ box-shadow: 0 10px 20px rgba(100, 116, 139, 0.2);
 .checkout-order-failed { margin-top: 40px; }
 .checkout-order-failed :deep(.status-result) { padding: 0 0 40px; background: transparent; }
 @media (max-width: 768px) { .checkout-order-failed { margin-top: 24px; } }
+
+/* Customer notes in the review step */
+.review-item-note {
+  display: block;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  color: #334155;
+  background: #F8FAFC;
+  border-radius: 6px;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.review-order-note-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 14px;
+  line-height: 21px;
+  color: #000000;
+  resize: vertical;
+  outline: none;
+}
+.review-order-note-input:focus { border-color: #000000; }
+.review-order-note-input::placeholder { color: #64748B; }
+
+/* Add-ons (gift wrapping) of a product in the review step */
+.review-item-addon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  color: #166534;
+  background: #F0FDF4;
+  border-radius: 6px;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.review-item-addon-name { font-weight: 600; }
+.review-item-addon-price { color: #15803D; }
+.review-item-addon-text { color: #334155; }
+
+/* Add-ons under a product on the order confirmation */
+.receipt-addon {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #166534;
+  overflow-wrap: anywhere;
+}
+
+.review-item-free { display: inline-block; align-self: flex-start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: #e8f5e9; color: #2e7d32; font-size: 12px; font-weight: 700; }

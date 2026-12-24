@@ -1,49 +1,47 @@
 <template>
-  <SiteStatusPage v-if="blocked" :settings="current || {}" />
-  <router-view v-else />
+  <SiteStatusPage v-if="siteGate.state === 'closed'" :settings="siteGate.settings" />
+  <router-view v-else-if="siteGate.state === 'open'" />
+  <SiteDoor v-else-if="siteGate.state === 'unknown'" :busy="checking" @retry="refresh" />
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import SiteDoor from './components/SiteDoor.vue';
 import SiteStatusPage from './components/SiteStatusPage.vue';
-import settingsService from './services/settingsService';
-import { useSettings } from './composables/useSettings';
-import { isSiteBlocked } from './domain/site/siteStatus';
-import { settingsToObject } from './utils/siteSettings';
+import { siteGate } from './domain/site/siteGate';
+import { checkSiteStatus } from './services/siteStatusService';
 
-// The dashboard can switch the website to "under construction" or "updating" (Site setup > Website status).
-// While it is not live, visitors get a notice page instead of the site. A failed settings request never blocks the site.
-//
-// The status is always asked from the API with `refresh: true`, so it never comes from the browser's saved copy of the
-// settings (localStorage / memory): that copy can be up to a minute old and would show the wrong state after a change.
-const { settings } = useSettings();
-const fresh = ref(null); // the last settings answered by the API for the status check
-const current = computed(() => fresh.value || settings.value);
-const blocked = computed(() => isSiteBlocked(current.value));
+// The dashboard can close the website (Settings > Website & app status). No page of the site is
+// mounted while it is not live, whatever address was opened; when it closes, the open page is taken away too. The rules are
+// in domain/site/siteGate.js. This sits above the router and the layout, so no theme can leave it out.
+const blocked = computed(() => siteGate.state === 'closed');
+const checking = ref(false);
 
 const refresh = async () => {
-  try {
-    fresh.value = settingsToObject(await settingsService.getSettings({ refresh: true }));
-  } catch {
-    // The API could not be reached: keep what is known, never block the site because of an error.
-  }
+  checking.value = true;
+  await checkSiteStatus();
+  checking.value = false;
 };
 
 let timer = null;
 const onVisible = () => { if (!document.hidden) refresh(); };
+// Back / forward can bring a frozen copy of the page back from before the site closed.
+const onPageShow = (event) => { if (event.persisted) refresh(); };
+refresh();
 onMounted(() => {
-  refresh();
-  // A visitor with the page open sees the site come back (or go down) without a manual reload.
+  // A visitor with the page open sees the site go down (or come back) without a manual reload.
   timer = setInterval(refresh, 30000);
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('focus', refresh);
   window.addEventListener('online', refresh);
+  window.addEventListener('pageshow', onPageShow);
 });
 onBeforeUnmount(() => {
   clearInterval(timer);
   document.removeEventListener('visibilitychange', onVisible);
   window.removeEventListener('focus', refresh);
   window.removeEventListener('online', refresh);
+  window.removeEventListener('pageshow', onPageShow);
 });
 
 // Search engines must not index the notice page: the page's own robots tag is switched to noindex and restored

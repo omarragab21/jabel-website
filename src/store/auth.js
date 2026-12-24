@@ -10,6 +10,7 @@ import { cartState } from './cart';
 import { clearCustomerToken, getCustomerToken, setCustomerToken } from '../utils/customerSession.js';
 
 const CUSTOMER_USER_KEY = 'c_user';
+const SOCIAL_LOGIN_KEY = 'c_social_login';
 
 const getStoredUser = () => {
   try {
@@ -55,6 +56,7 @@ export const authActions = {
     try {
       const res = await api.post('/v1/auth/login', credentials);
       this._setSession(res.data.token, getResponseUser(res.data), options.remember ?? true);
+      try { localStorage.removeItem(SOCIAL_LOGIN_KEY); } catch { /* storage unavailable */ }
       return res.data;
     } finally {
       authState.loading = false;
@@ -70,6 +72,8 @@ export const authActions = {
     try {
       const res = await api.post('/v1/auth/social-login', payload);
       this._setSession(res.data.token, getResponseUser(res.data), options.remember ?? true);
+      // A Google / Apple account has no password of its own: the delete-account window asks for no password then.
+      try { localStorage.setItem(SOCIAL_LOGIN_KEY, String(payload?.provider || 'social')); } catch { /* storage unavailable */ }
       return res.data;
     } finally {
       authState.loading = false;
@@ -90,7 +94,8 @@ export const authActions = {
       form.append('phone_number', data.phone_number || data.phone || '');
       if (data.image_file) form.append('image_file', data.image_file);
       const res = await api.post('/v1/auth/register', form);
-      this._setSession(res.data.token, getResponseUser(res.data));
+      // The account now waits for a code sent to the email: no token until it is verified.
+      if (res.data?.token) this._setSession(res.data.token, getResponseUser(res.data));
       return res.data;
     } finally {
       authState.loading = false;
@@ -98,9 +103,49 @@ export const authActions = {
   },
 
   /**
+   * Ask for a verification code (POST /v1/auth/otp/send): purpose 'register' | 'password_reset'.
+   * Answers { verification_channel, target, expires_in_minutes, resend_available_in_seconds }.
+   */
+  async sendOtp({ target, purpose }) {
+    const res = await api.post('/v1/auth/otp/send', { target, purpose });
+    return res.data?.data ?? res.data;
+  },
+
+  /**
+   * Check a code (POST /v1/auth/otp/verify). A sign-up code answers with the session (token + user), which is
+   * stored here; a password-reset code answers with a reset_token for resetPassword. A wrong code is a 422.
+   */
+  async verifyOtp({ target, code, purpose }) {
+    const res = await api.post('/v1/auth/otp/verify', { target, code, purpose, device_name: 'website' });
+    const body = { ...res.data, ...(res.data?.data && typeof res.data.data === 'object' ? res.data.data : {}) };
+    if (purpose === 'register' && body.token) this._setSession(body.token, getResponseUser(body));
+    return body;
+  },
+
+  /** Start a password reset (POST /v1/auth/forgot-password): sends the code to the email. */
+  async forgotPassword(target) {
+    const res = await api.post('/v1/auth/forgot-password', { target });
+    return res.data?.data ?? res.data;
+  },
+
+  /** Finish a password reset (POST /v1/auth/reset-password) with the reset_token a verified code gave. */
+  async resetPassword({ reset_token, password, password_confirmation }) {
+    const res = await api.post('/v1/auth/reset-password', { reset_token, password, password_confirmation: password_confirmation ?? password });
+    return res.data;
+  },
+
+  /**
    * Logout the current customer
    */
   async logout() {
+    try {
+      // Stop pushing to this browser for the account that is leaving (needs the token, so before logout).
+      const pushToken = typeof localStorage !== 'undefined' ? localStorage.getItem('push_token') : '';
+      if (pushToken) {
+        const { unregisterDeviceToken } = await import('../firebase/deviceToken.js');
+        await unregisterDeviceToken(pushToken);
+      }
+    } catch (_) { /* best effort */ }
     try {
       await api.post('/v1/auth/logout');
     } catch (_) {
@@ -115,8 +160,29 @@ export const authActions = {
    * (QA V4 2026-12-18, item 12; the old DELETE /profile answers 405). On success the session is cleared here.
    */
   async deleteAccount(password) {
-    await api.delete('/v1/website/account', { data: { password } });
+    // Like logout(): this browser stops receiving this customer's push messages. Done before the call (the token stops
+    // working once the account is gone); put back if the server refuses, so a wrong password costs nothing.
+    let pushToken = '';
+    try { pushToken = localStorage.getItem('push_token') || ''; } catch { /* storage unavailable */ }
+    let deviceToken = null;
+    if (pushToken) {
+      try {
+        deviceToken = await import('../firebase/deviceToken.js');
+        await deviceToken.unregisterDeviceToken(pushToken);
+      } catch (_) { /* best effort */ }
+    }
+    try {
+      await api.delete('/v1/website/account', { data: password ? { password } : {} });
+    } catch (error) {
+      if (deviceToken && pushToken) deviceToken.registerDeviceToken(pushToken).catch(() => {});
+      throw error;
+    }
     this._clearSession();
+  },
+
+  /** True when the signed-in customer came in with Google / Apple (so there is no password to ask for). */
+  isSocialAccount() {
+    try { return Boolean(localStorage.getItem(SOCIAL_LOGIN_KEY)); } catch { return false; }
   },
 
   // ─── Private Helpers ────────────────────────────────────────────────────────
@@ -143,6 +209,7 @@ export const authActions = {
     clearCustomerToken();
     localStorage.removeItem(CUSTOMER_USER_KEY);
     sessionStorage.removeItem(CUSTOMER_USER_KEY);
+    try { localStorage.removeItem(SOCIAL_LOGIN_KEY); } catch { /* storage unavailable */ }
   },
 };
 

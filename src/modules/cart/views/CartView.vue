@@ -118,6 +118,9 @@
                     <p class="item-code" v-if="getItemSku(item)">{{ getItemSku(item) }}</p>
                     <SelectedOptionsChips v-if="item.selectedOptions?.length" :options="getItemOptions(item)" :label="isRtl ? 'المواصفات المختارة' : 'Selected options'" />
                     <p class="item-features" v-else-if="getItemSubtitle(item)">{{ getItemSubtitle(item) }}</p>
+                    <!-- "Buy X get Y free": the free pieces of this line, and how many more give the next one -->
+                    <p v-if="!item.unavailable && freeOf(item).free" class="item-free-tag" data-testid="cart-free-tag">{{ freeTag(freeOf(item).free, isRtl ? 'ar' : 'en') }}</p>
+                    <p v-if="!item.unavailable && nextFreeText(item)" class="item-free-hint" data-testid="cart-free-hint">{{ nextFreeText(item) }}</p>
                   </div>
 
                   <!-- Product Thumbnail (80x80px on far right in RTL) -->
@@ -125,6 +128,26 @@
                     <img :src="getImageUrl(item.image || item.images?.[0], item.id)" :alt="getItemName(item)" @error="onImageError($event, item)">
                   </div>
                 </div>
+                <!-- Gift wrapping and other extras of this product: ticked or changed here, priced per unit -->
+                <AddonChoices
+                  v-if="lineAddonOptions(item).length"
+                  class="cart-line-addons"
+                  compact
+                  :options="lineAddonOptions(item)"
+                  :model-value="lineAddons(item)"
+                  :lang="isRtl ? 'ar' : 'en'"
+                  :currency="currencyLabel(isRtl ? 'ar' : 'en')"
+                  :disabled="item.unavailable"
+                  :show-errors="addonErrorsShown"
+                  @update:model-value="(addons) => cartStore.setLineAddons(item.cart_item_key || item.id, addons)"
+                />
+                <CartLineNote
+                  :note="item.note || ''"
+                  :line-id="item.cart_item_key || item.id"
+                  :is-rtl="isRtl"
+                  :disabled="item.unavailable"
+                  @save="(text) => cartStore.setItemNote(item.cart_item_key || item.id, text)"
+                />
               </div>
             </template>
           </div>
@@ -167,6 +190,24 @@
             </div>
           </div>
 
+          <!-- The customer's note for the whole order (sent with the order as its notes). -->
+          <div class="order-note-container" data-testid="cart-order-note">
+            <label class="order-note-label" for="cart-order-note">
+              {{ isRtl ? 'ملاحظة على الطلب (اختياري)' : 'Order note (optional)' }}
+            </label>
+            <textarea
+              id="cart-order-note"
+              class="order-note-input"
+              rows="3"
+              :maxlength="ORDER_NOTE_MAX"
+              :value="cartStore.orderNote"
+              :placeholder="isRtl ? 'مثال: أرجو الاتصال قبل التوصيل' : 'e.g. Please call before delivery'"
+              data-testid="cart-order-note-input"
+              @input="cartStore.setOrderNote($event.target.value)"
+            ></textarea>
+            <span class="order-note-count">{{ cartStore.orderNote.length }}/{{ ORDER_NOTE_MAX }}</span>
+          </div>
+
           <!-- Summary Rows -->
           <div class="summary-rows">
             <!-- Row Subtotal -->
@@ -177,6 +218,19 @@
               </div>
               <span class="summary-label">{{ tr('checkout.subtotal', 'المجموع الفرعي') }}</span>
             </div>
+
+            <!-- Free pieces of "buy and get" offers, counted as the server counts them -->
+            <template v-if="offerSaving > 0">
+              <div class="summary-row-divider"></div>
+              <div class="summary-row row-discount" data-testid="cart-offer-saving">
+                <div class="price-unit discount-unit">
+                  <span class="minus-sign">-</span>
+                  <CurrencyText class="riyal-icon summary-riyal currency-text" aria-hidden="true" style="font-size: 13px" />
+                  <span class="price-val">{{ formatPrice(offerSaving) }}</span>
+                </div>
+                <span class="summary-label">{{ isRtl ? 'خصم العرض (قطع مجانية)' : 'Offer saving (free items)' }}</span>
+              </div>
+            </template>
 
             <!-- Discount if applied -->
             <template v-if="showDiscountRow">
@@ -249,7 +303,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, toRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useCartStore } from '../store/cartStore';
@@ -260,9 +314,15 @@ import { useSettings } from '../../../composables/useSettings';
 import { formatPrice } from '../../../utils/price';
 import { useCartSummary } from '../../../composables/useCartSummary';
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue';
+import CartLineNote from '../components/CartLineNote.vue';
+import AddonChoices from '../../../components/AddonChoices.vue';
+import { addonInputProblem, lineAddons, productAddonOptions } from '../../../domain/cart/cartAddons.js';
+import { currencyLabel } from '../../../utils/currency';
+import { ORDER_NOTE_MAX } from '../../../domain/cart/cartNotes.js';
 import { describeSelectedOptions } from '../../../domain/product/productOptions';
 import { getCartItemSku, getCartItemSubtitle } from '../../../domain/cart/cartItemPresentation';
 import { calculateBundleCartPricing, cartItemKey } from '../../../composables/useBundlePricing.js';
+import { buyGetRuleOf, cartFreeSaving, freeTag, lineFreeItems, nextFreeHint } from '../../../domain/offers/buyGetFree.js';
 
 const router = useRouter();
 const { t, te, locale } = useI18n();
@@ -327,6 +387,13 @@ const getItemPriceWithDiscount = (item) => {
   return getLineTotalWithoutBundle(item);
 };
 
+// Free pieces of a "buy X get Y" offer on each line, priced at the line's own price for one piece.
+const unitPriceOf = (item) => Number(item?.final_price ?? item?.discount_price ?? item?.price) || 0;
+const availableItems = computed(() => cartStore.items.filter((item) => !item.unavailable));
+const freeOf = (item) => lineFreeItems(item, unitPriceOf(item));
+const nextFreeText = (item) => nextFreeHint(item.quantity, buyGetRuleOf(item), isRtl.value ? 'ar' : 'en');
+const offerSaving = computed(() => cartFreeSaving(availableItems.value, unitPriceOf));
+
 const getItemSku = getCartItemSku;
 const getItemName = (item) => localized(item, 'name')
   || item?.name_ar
@@ -349,6 +416,7 @@ const {
   getItemPrice: getItemPriceWithDiscount,
   getSetting,
   discountAmount,
+  offerSaving: computed(() => offerSaving.value),
   translate: tr,
 });
 
@@ -376,8 +444,21 @@ const goToProduct = (product) => {
   router.push(`/product/${product.id}`);
 };
 
+// A ticked add-on whose text is required (or too long) must be fixed before checkout.
+const addonErrorsShown = ref(false);
+const lineAddonOptions = (item) => productAddonOptions(item);
+const hasAddonProblems = () => cartStore.items.some((item) => lineAddons(item).some((addon) => addonInputProblem(
+  lineAddonOptions(item).find((option) => option.id === Number(addon.id)),
+  addon.draft ?? addon.input_value,
+)));
 const goToCheckout = () => {
-  if (!hasUnavailableItems.value) router.push('/checkout');
+  if (hasUnavailableItems.value) return;
+  if (hasAddonProblems()) {
+    addonErrorsShown.value = true;
+    document.querySelector('[data-testid="addon-input-error"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  router.push('/checkout');
 };
 
 const applyCoupon = async () => {
@@ -386,6 +467,23 @@ const applyCoupon = async () => {
     translate: tr,
   });
 };
+
+// A code's amount depends on the cart (percentage, cap, minimum order), so an applied code is
+// checked again with the server whenever the subtotal changes (quantity, removed item, offer prices).
+let couponRecheck = null;
+const recheckCoupon = () => {
+  clearTimeout(couponRecheck);
+  couponRecheck = setTimeout(() => {
+    const code = cartStore.appliedCoupon?.code;
+    if (!code || subtotalWithDiscount.value <= 0) return;
+    if (cartStore.couponLoading) return recheckCoupon();
+    cartStore.applyCoupon({ code, subtotal: subtotalWithDiscount.value, translate: tr });
+  }, 400);
+};
+watch(subtotalWithDiscount, (now, before) => {
+  if (cartStore.appliedCoupon && now !== before) recheckCoupon();
+});
+onBeforeUnmount(() => clearTimeout(couponRecheck));
 
 onMounted(async () => {
   await cartStore.initialize();
@@ -546,6 +644,48 @@ onMounted(async () => {
   border-top: 1px solid #E2E8F0;
   margin: 0;
 }
+
+/* order-note-container */
+.order-note-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+.order-note-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #000000;
+  text-align: start;
+}
+.order-note-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  color: #000000;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.order-note-input:focus { border-color: #000000; }
+.order-note-input::placeholder { color: #64748B; }
+.order-note-count {
+  align-self: flex-end;
+  font-size: 12px;
+  color: #64748B;
+  direction: ltr;
+}
+
+.cart-line-addons { margin-top: 10px; }
+.item-free-tag { display: inline-block; margin: 6px 0 0; padding: 2px 10px; border-radius: 999px; background: #e8f5e9; color: #2e7d32; font-size: 12px; font-weight: 700; }
+.item-free-hint { margin: 4px 0 0; color: #2e7d32; font-size: 12px; }
 
 /* coupon-container */
 .coupon-container {

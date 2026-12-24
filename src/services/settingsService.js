@@ -51,6 +51,7 @@ export const settingsService = {
     const body = await getCached('/v1/website/settings', {}, {
       cache: options.cache,
       refresh: options.refresh,
+      staleOnError: options.staleOnError,
       signal: options.signal,
       retries: options.retries ?? 2,
       timeout: options.timeout ?? 4000,

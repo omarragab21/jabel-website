@@ -53,6 +53,8 @@ export const normalizeVariant = (raw = {}, product = {}) => {
     stock: stockOf(raw),
     options: optionsOf(raw.attributes),
     images: (Array.isArray(raw.images) ? raw.images : []).map(imageUrlOf).filter(Boolean),
+    // Extras the shop offers with this variant (e.g. gift wrapping); see domain/cart/cartAddons.js.
+    addons: Array.isArray(raw.addons) ? raw.addons : (Array.isArray(product.addons) ? product.addons : []),
   };
 };
 
@@ -194,6 +196,7 @@ export const applyVariant = (product, variant, model) => {
     stock: variant.stock,
     quantity: variant.stock,
     ...(variant.images.length ? { images: variant.images, image: variant.images[0] } : {}),
+    addons: variant.addons || [],
     selectedOptions,
   };
 };
