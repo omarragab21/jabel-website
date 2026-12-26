@@ -157,9 +157,9 @@ const tabOptions = computed(() => {
   const tabs = resolveProductTabs(getSetting(PRODUCT_TABS_KEY))
     .filter((tab) => tabHasContent(tab.source))
     .map((tab) => ({ id: tab.id, label: tabTitle(tab, lang) }));
-  tabs.push({ id: 'reviews', label: locale.value === 'ar' ? 'التقييمات' : 'Reviews' });
-  // Product pictures come last (reviews second to last) and only when the variants have more than one picture.
+  // Product pictures (only when the variants have more than one) come before the reviews, which are always last.
   if (hasPictureGallery.value) tabs.push({ id: 'images', label: locale.value === 'ar' ? 'صور المنتج' : 'Product images' });
+  tabs.push({ id: 'reviews', label: locale.value === 'ar' ? 'التقييمات' : 'Reviews' });
   return tabs;
 });
 
@@ -203,7 +203,9 @@ const allImages = computed(() => {
     images.push(getImageUrl(source.image, pId));
   }
 
-  return images.length ? images : ['/brand/jabel-icon.png'];
+  // The API can list one picture twice (the main one again among the rest): each is shown once.
+  const unique = [...new Set(images)];
+  return unique.length ? unique : ['/brand/jabel-icon.png'];
 });
 
 const getImageUrl = (path, id) => {

@@ -1444,6 +1444,7 @@ onMounted(async () => {
 
 /* btn-primary */
 .empty-btn-primary {
+  white-space: nowrap;
   box-sizing: border-box;
   display: flex;
   flex-direction: row;
@@ -1604,22 +1605,12 @@ onMounted(async () => {
   }
 }
 
-/* Empty cart — follows the Figma frame "jabel-cart-empty":
-   breadcrumb-section  padding 24px 64px 8px, aligned to the right (start in RTL)
-   main-content-layout padding 40px 64px, one card (1312 wide, 331 tall) */
+/* Empty cart: the breadcrumb sits exactly where it sits on the filled cart (same column, same gaps);
+   below it, one card (1312 wide, 331 tall) on a grey page. */
 .cart-page.is-empty {
-  padding: 120px 0 0; /* announcement bar 40 + header 80 */
+  padding: 140px 0 0;
   min-height: 0; /* the footer follows the card (40px gap) as in the frame */
   background: #F8FAFC;
-}
-.cart-page.is-empty .breadcrumb-container {
-  display: flex;
-  justify-content: flex-start; /* right edge in RTL, left edge in LTR */
-  align-items: flex-start;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 24px 64px 8px;
 }
 .cart-page.is-empty .main-content-layout.empty-layout {
   display: flex;
@@ -1629,26 +1620,18 @@ onMounted(async () => {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 40px 64px;
+  padding: 0 64px 40px;
 }
 .cart-page.is-empty .empty-state-card {
   flex: 0 1 1312px;
   margin: 0 auto;
 }
-@media (max-width: 1100px) {
-  .cart-page.is-empty .breadcrumb-container { padding: 24px 24px 8px; }
-  .cart-page.is-empty .main-content-layout.empty-layout { padding: 24px; }
-}
 @media (max-width: 1024px) {
-  /* <main> is already offset 100px below the fixed header; tablet headers are 120px tall */
-  .cart-page.is-empty { padding-top: 20px; }
+  .cart-page.is-empty { padding-top: 24px; }
+  .cart-page.is-empty .main-content-layout.empty-layout { padding: 0 24px 24px; }
 }
-@media (max-width: 768px) {
-  .cart-page.is-empty { padding-top: 0; } /* phone header is 100px tall */
-}
-@media (max-width: 480px) {
-  .cart-page.is-empty .breadcrumb-container { padding: 16px 16px 8px; }
-  .cart-page.is-empty .main-content-layout.empty-layout { padding: 16px; }
+@media (max-width: 640px) {
+  .cart-page.is-empty .main-content-layout.empty-layout { padding: 0 16px 16px; }
 }
 </style>
 

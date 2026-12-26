@@ -15,7 +15,7 @@ import { isSiteBlocked } from './siteStatus.js';
 //   unknown   the API cannot be reached and this browser never saw the site open: a retry page, not the site
 
 const MEMORY_KEY = 'jabel_site_status';
-const KEEP = ['site_status', 'site_status_message_ar', 'site_status_message_en', 'site_name', 'site_name_ar', 'site_name_en', 'primary_color', 'secondary_color'];
+const KEEP = ['site_status', 'site_status_message_ar', 'site_status_message_en', 'site_name', 'site_name_ar', 'site_name_en', 'primary_color'];
 /** How long an answer is trusted when an order is about to be placed. */
 export const FRESH_FOR = 45_000;
 

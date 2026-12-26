@@ -18,7 +18,7 @@ const status = computed(() => String(props.settings?.site_status || '').toLowerC
 const siteName = computed(() => siteNameFor(props.settings, lang.value) || 'Jabel');
 
 // The layout (which normally paints the brand colour) is not mounted here, so the notice paints it itself.
-watch(() => [props.settings?.primary_color, props.settings?.secondary_color], ([primary, secondary]) => applyBrandColors(primary, secondary), { immediate: true });
+watch(() => props.settings?.primary_color, (primary) => applyBrandColors(primary), { immediate: true });
 
 const switchLang = (next) => {
   if (next === lang.value) return;
@@ -54,7 +54,7 @@ const switchLang = (next) => {
 .site-status-lang button.active { background: var(--primary, #660033); color: var(--color-brand-contrast, #fff); }
 .site-status-card { width: 100%; max-width: 520px; padding: 40px 28px; border-radius: 24px; background: #fff; box-shadow: 0 12px 40px rgba(17, 24, 39, 0.08); text-align: center; }
 .site-status-logo { display: block; max-width: 180px; max-height: 64px; margin: 0 auto 24px; object-fit: contain; }
-.site-status-icon { width: 68px; height: 68px; margin: 0 auto 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary, #660033) 12%, #fff); color: var(--primary, #660033); }
+.site-status-icon { width: 68px; height: 68px; margin: 0 auto 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--primary, #660033); color: var(--color-brand-contrast, #fff); }
 .is-updating .site-status-icon svg { animation: site-status-spin 3s linear infinite; }
 @keyframes site-status-spin { to { transform: rotate(360deg); } }
 .site-status-card h1 { margin: 0 0 10px; font-size: 1.6rem; line-height: 1.3; }

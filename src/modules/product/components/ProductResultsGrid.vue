@@ -28,8 +28,8 @@
             />
           </div>
 
-          <!-- Bottom Pagination Bar -->
-          <div class="mockup-pagination-row" v-if="!loading && products.length > 0">
+          <!-- Bottom Pagination Bar: only when there is more than one page -->
+          <div class="mockup-pagination-row" v-if="!loading && products.length > 0 && totalPages > 1">
             <!-- Left in RTL: Counter -->
             <div class="pagination-info-text">
               {{ currentLang === 'ar' 
@@ -39,7 +39,7 @@
             </div>
 
             <!-- Right in RTL: Numbered page controls -->
-            <div class="pagination-buttons-group" v-if="totalPages > 1">
+            <div class="pagination-buttons-group">
               <button class="pag-btn pag-arrow" :disabled="currentPage === 1" @click="emit('change-page', currentPage - 1)">
                 <span>‹</span>
               </button>

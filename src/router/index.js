@@ -44,6 +44,8 @@ const routes = [
       // المدونة (written in the dashboard). Must stay above the ':slug' catch-all below.
       { path: 'blog', name: 'Blog', component: () => import('../modules/blog/views/BlogListView.vue') },
       { path: 'blog/:slug', name: 'BlogPost', component: () => import('../modules/blog/views/BlogPostView.vue') },
+      // الوظائف (written in the dashboard). Above ':slug' too.
+      { path: 'careers', name: 'Careers', component: () => import('../modules/careers/views/CareersView.vue') },
       { path: 'page/:id', name: 'Page', component: () => import('../modules/dynamic/views/DynamicPageView.vue') },
       { path: ':slug', name: 'DynamicPage', component: () => import('../modules/dynamic/views/DynamicPageView.vue') },
       { path: 'admin', name: 'WebsiteAdminBlocked', component: NotFoundView },

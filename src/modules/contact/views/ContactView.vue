@@ -112,11 +112,7 @@
                   <label class="item-label" for="contact-subject">{{ currentLang === 'ar' ? 'نوع الدعم' : 'Support Type' }} <span class="item-req" aria-hidden="true">*</span></label>
                   <div class="select-container">
                     <select id="contact-subject" v-model="form.subject" class="item-select" required>
-                      <option value="استفسار عن منتج">{{ currentLang === 'ar' ? 'استفسار عن منتج' : 'Product Inquiry' }}</option>
-                      <option value="طلب صيانة وتركيب">{{ currentLang === 'ar' ? 'طلب صيانة وتركيب' : 'Maintenance & Installation' }}</option>
-                      <option value="استفسار عن طلب أو شحنة">{{ currentLang === 'ar' ? 'استفسار عن طلب أو شحنة' : 'Order or Shipment Inquiry' }}</option>
-                      <option value="شكوى أو اقتراح">{{ currentLang === 'ar' ? 'شكوى أو اقتراح' : 'Complaint or Suggestion' }}</option>
-                      <option value="أخرى">{{ currentLang === 'ar' ? 'أخرى' : 'Other' }}</option>
+                      <option v-for="subject in subjects" :key="subject.value" :value="subject.value">{{ subject.label }}</option>
                     </select>
                     <svg class="select-arrow-svg" width="24" height="24" viewBox="608 1010 24 24" fill="none" aria-hidden="true">
                       <path d="M615.503 1019.13C615.605 1019.26 615.908 1019.67 616.089 1019.9C616.45 1020.36 616.945 1020.98 617.478 1021.59C618.014 1022.21 618.576 1022.81 619.077 1023.25C619.327 1023.47 619.548 1023.64 619.729 1023.75C619.9 1023.85 620.001 1023.87 620.001 1023.87C620.001 1023.87 620.099 1023.85 620.27 1023.75C620.452 1023.64 620.672 1023.47 620.923 1023.25C621.423 1022.81 621.986 1022.21 622.522 1021.59C623.055 1020.98 623.549 1020.36 623.911 1019.9C624.092 1019.67 624.395 1019.26 624.496 1019.13C624.701 1018.85 625.093 1018.79 625.37 1019C625.648 1019.2 625.708 1019.59 625.503 1019.87L625.502 1019.87C625.395 1020.01 625.081 1020.43 624.897 1020.67C624.527 1021.14 624.018 1021.77 623.466 1022.41C622.916 1023.04 622.312 1023.69 621.751 1024.19C621.471 1024.43 621.187 1024.66 620.916 1024.82C620.661 1024.97 620.339 1025.13 620 1025.12C619.661 1025.12 619.339 1024.97 619.084 1024.82C618.812 1024.66 618.529 1024.43 618.249 1024.19C617.688 1023.69 617.083 1023.04 616.534 1022.41C615.982 1021.77 615.473 1021.14 615.103 1020.67C614.919 1020.43 614.604 1020.01 614.498 1019.87L614.497 1019.87C614.292 1019.59 614.351 1019.2 614.629 1019C614.907 1018.79 615.298 1018.85 615.503 1019.13Z" fill="currentColor"/>
@@ -233,7 +229,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useLocalized } from '../../../composables/useLocalized';
 import { useSEO } from '../../../composables/useSEO';
 import { escapeHtml } from '../../../utils/sanitize';
@@ -241,6 +237,7 @@ import { settingsService } from '../../../services/settingsService';
 import { firstSetting, settingsToObject } from '../../../utils/siteSettings';
 import { workingHoursFor } from '../../../domain/site/siteIdentity.js';
 import { contactEmails as emailsOf, contactPhones } from '../../../domain/site/contactDetails';
+import { contactSubjects } from '../../../domain/site/contactSubjects.js';
 import PhoneNumberInput from '../../../components/PhoneNumberInput.vue';
 import { phoneProblem } from '../../../utils/phone';
 import PageSkeleton from '../../../components/skeleton/PageSkeleton.vue';
@@ -258,6 +255,12 @@ const localizedSetting = (arKey, enKey, fallback = '') => {
   const key = currentLang.value === 'ar' ? arKey : enKey;
   return contactSettings.value[key] || contactSettings.value[arKey] || contactSettings.value[enKey] || fallback;
 };
+
+// «نوع الدعم»: the choices written in the dashboard (Message subjects), else the store's five.
+const subjects = computed(() => contactSubjects(contactSettings.value.contact_subjects, currentLang.value));
+watch(subjects, (list) => {
+  if (!list.some((item) => item.value === form.subject)) form.subject = list[0].value;
+});
 
 const contactPhoneList = computed(() => contactPhones(contactSettings.value));
 // A free or unified number (800…, 9200…) is written without a country code.
@@ -319,7 +322,7 @@ const form = reactive({
   name: '',
   email: '',
   phone: '',
-  subject: 'استفسار عن منتج',
+  subject: subjects.value[0].value,
   message: ''
 });
 
@@ -434,7 +437,7 @@ const handleSubmit = async () => {
       name: sanitize(form.name),
       email: sanitize(form.email).toLowerCase(),
       phone: sanitize(form.phone),
-      subject: sanitize(form.subject) || (currentLang.value === 'ar' ? 'استفسار عن منتج' : 'Product inquiry'),
+      subject: sanitize(form.subject),
       message: sanitize(form.message)
     };
 
@@ -448,7 +451,7 @@ const handleSubmit = async () => {
     form.name = '';
     form.email = '';
     form.phone = '';
-    form.subject = 'استفسار عن منتج';
+    form.subject = subjects.value[0].value;
     form.message = '';
 
     startCooldown(30);

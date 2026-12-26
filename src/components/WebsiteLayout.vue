@@ -268,6 +268,7 @@
               <li><router-link to="/returns-policy">{{ currentLang === 'ar' ? 'سياسة الإرجاع والاستبدال' : 'Returns & Exchange Policy' }}</router-link></li>
               <li><router-link to="/faq">{{ currentLang === 'ar' ? 'الأسئلة الشائعة' : 'FAQ' }}</router-link></li>
               <li><router-link to="/blog">{{ currentLang === 'ar' ? 'المدونة' : 'Blog' }}</router-link></li>
+              <li v-if="careersShown"><router-link to="/careers" data-testid="footer-careers">{{ currentLang === 'ar' ? 'الوظائف' : 'Careers' }}</router-link></li>
             </ul>
           </div>
 
@@ -353,7 +354,7 @@ import WebsiteSearchModal from './WebsiteSearchModal.vue';
 import HeaderSearch from './HeaderSearch.vue';
 import { isOfferActive } from '../modules/product/composables/useOffers';
 import { useApiUpdates } from '../composables/useApiUpdates';
-import { resolveLink } from '../utils/externalLink';
+import { resolveLink, setSiteAddress } from '../utils/externalLink';
 import footerFacebookIcon from '../assets/footer-facebook.svg';
 import footerYoutubeIcon from '../assets/footer-youtube.svg';
 import { settingsService } from '../services/settingsService';
@@ -363,6 +364,7 @@ import { contactEmails, contactPhones } from '../domain/site/contactDetails';
 import userIcon from '../assets/icons/user.svg';
 import heartAddIcon from '../assets/icons/header/heart-add.svg';
 import cartIcon from '../assets/icons/header/shopping-cart.svg';
+import { careersPage } from '../domain/site/careers.js';
 import { NEWS_BAR_KEY, newsBarItems } from '../domain/site/newsBar.js';
 import { currencyLabel } from '../utils/currency';
 import { freeShippingThreshold, showFreeShippingBanner } from '../domain/cart/summaryRows.js';
@@ -374,13 +376,15 @@ const route = useRoute();
 const isScrolled = ref(false);
 const wishlistCount = computed(() => cartState.wishlist.length);
 const categories = ref([]);
-// Every category of the store, in the visitor's language, for the footer's Store column.
+// The main categories of the store (a sub-category is reached from its main one), in the visitor's language, for the footer's Store column.
 const footerCategories = computed(() => categories.value
+  .filter((category) => !category.parent_id)
   .map((category) => ({
     id: category.id,
     label: (currentLang.value === 'ar' ? category.name_ar : category.name_en) || category.name_ar || category.name_en || category.name || '',
   }))
   .filter((category) => category.id !== undefined && category.id !== '' && category.label));
+const careersShown = ref(false);
 const latestCoupon = ref(null);
 const THRESHOLD_KEY = 'free_delivery_threshold_seen';
 const rememberedThreshold = () => {
@@ -515,7 +519,7 @@ const resolveAssetUrl = (value, fallback) => {
 const applySiteSettings = (rawSettings) => {
   const normalized = settingsToObject(rawSettings);
   if (!Object.keys(normalized).length) return;
-  applyBrandColors(normalized.primary_color, normalized.secondary_color);
+  applyBrandColors(normalized.primary_color);
 
   const socialSetting = normalized.social_links;
   const socialLinks = typeof socialSetting === 'string'
@@ -525,6 +529,8 @@ const applySiteSettings = (rawSettings) => {
   const getSocialVal = (key) => getVal(key) || socialLinks[key] || '';
 
   setSiteSettings(normalized);
+  setSiteAddress(normalized.site_preview_url);
+  careersShown.value = careersPage(normalized).shown;
   sitePhones.value = contactPhones(normalized);
   siteEmails.value = contactEmails(normalized);
   siteAddress.value = {

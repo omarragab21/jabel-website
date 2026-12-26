@@ -18,7 +18,7 @@ export function useOffersCatalog() {
   const selectedOfferId = ref(null);
   const currentPage = ref(1);
   const perPage = ref(9);
-  const sortBy = ref('relevant');
+  const sortBy = ref('newest');
 
   // Filters
   const inStockOnly = ref(false);

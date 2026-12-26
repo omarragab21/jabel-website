@@ -16,6 +16,33 @@ export const isSocialAuthConfigured = () => {
   return Boolean(c.apiKey && c.authDomain && c.projectId && c.appId);
 };
 
+/** Is `host` in Firebase's authorised domains? A listed domain covers its sub-domains too. */
+export const isAuthorizedHost = (host, domains) => {
+  const name = String(host || '').toLowerCase();
+  return (Array.isArray(domains) ? domains : []).some((item) => {
+    const domain = String(item || '').toLowerCase();
+    return Boolean(domain) && (name === domain || name.endsWith(`.${domain}`));
+  });
+};
+
+let allowedHere = null;
+/**
+ * May this address of the site open the Google / Apple window? False only when Firebase itself says the domain is not
+ * authorised: the buttons are then hidden instead of ending in an error. Any doubt (offline, no answer) keeps them.
+ * They come back by themselves once the domain is added in Firebase console > Authentication > Settings.
+ */
+export const isSocialAuthAllowedHere = () => {
+  allowedHere ||= (async () => {
+    if (!isSocialAuthConfigured()) return false;
+    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects?key=${config().apiKey}`);
+    const { authorizedDomains } = response.ok ? await response.json() : {};
+    if (!Array.isArray(authorizedDomains) || isAuthorizedHost(window.location.hostname, authorizedDomains)) return true;
+    console.warn(`Google / Apple sign-in is hidden: add ${window.location.hostname} to the Firebase authorised domains (Authentication > Settings).`);
+    return false;
+  })().catch(() => { allowedHere = null; return true; });
+  return allowedHere;
+};
+
 const firebaseAuth = () => getAuth(getApps()[0] || initializeApp(config()));
 
 /** Firebase errors that only mean "the visitor closed or cancelled the window": nothing to show. */

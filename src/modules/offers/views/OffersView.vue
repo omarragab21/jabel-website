@@ -29,12 +29,10 @@
         <h1 class="mockup-page-title">
           {{ currentOffer ? (localized(currentOffer, 'name') || currentOffer.name) : (currentLang === 'ar' ? 'كل العروض' : 'All Offers') }}
         </h1>
-        <span v-if="!loading && !failed" class="mockup-count-badge">({{ filteredProducts.length }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
       </div>
 
-      <!-- What the chosen offer gives, and until when -->
-      <div v-if="currentOffer" class="offer-summary" data-testid="offer-summary">
-        <span class="offer-summary-badge">{{ offerBadge(currentOffer, currentLang) }}</span>
+      <!-- The chosen offer's description and end date -->
+      <div v-if="currentOffer && (currentOffer.description || currentOffer.end_date)" class="offer-summary" data-testid="offer-summary">
         <span v-if="currentOffer.description">{{ currentOffer.description }}</span>
         <span v-if="currentOffer.end_date" class="offer-summary-end">{{ currentLang === 'ar' ? 'ساري حتى' : 'Valid until' }} <bdi>{{ String(currentOffer.end_date).slice(0, 10) }}</bdi></span>
       </div>
@@ -72,10 +70,9 @@
           <span class="mockup-sort-label">{{ currentLang === 'ar' ? 'ترتيب حسب:' : 'Sort by:' }}</span>
           <div class="mockup-sort-box">
             <select v-model="sortBy" class="mockup-sort-select">
-              <option value="relevant">{{ currentLang === 'ar' ? 'الأكثر ملائمة' : 'Most Relevant' }}</option>
+              <option value="newest">{{ currentLang === 'ar' ? 'الأحدث' : 'Newest' }}</option>
               <option value="price_asc">{{ currentLang === 'ar' ? 'السعر: من الأقل للأعلى' : 'Price: Low to High' }}</option>
               <option value="price_desc">{{ currentLang === 'ar' ? 'السعر: من الأعلى للأقل' : 'Price: High to Low' }}</option>
-              <option value="newest">{{ currentLang === 'ar' ? 'الأحدث' : 'Newest' }}</option>
             </select>
             <svg class="mockup-sort-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -138,6 +135,7 @@
           :filtered-products="filteredProducts"
           :paginated-products="paginatedProducts"
           :current-page="currentPage"
+          :per-page="perPage"
           :total-pages="totalPages"
           @open-product="goToProduct"
           @add-to-cart="addOfferProductToCart"
@@ -156,7 +154,6 @@ import OfferFiltersSidebar from '../components/OfferFiltersSidebar.vue';
 import OfferResultsGrid from '../components/OfferResultsGrid.vue';
 import { useOffersCatalog } from '../composables/useOffersCatalog';
 import { addProductToCart } from '../../../store/optionPicker';
-import { offerBadge } from '../../../domain/offers/siteOffer';
 
 const { fetchSettings } = useSettings();
 useSEO({
@@ -175,6 +172,7 @@ const {
   failed,
   selectedOfferId,
   currentPage,
+  perPage,
   sortBy,
   inStockOnly,
   currentOffer,

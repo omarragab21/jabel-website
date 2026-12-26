@@ -1,3 +1,5 @@
+import { shallowRef } from 'vue';
+
 // Admin-managed links (sliders, banners) can be a full URL or a site path.
 // `router-link` turns "https://…" into "/https://…", so classify them first.
 const UNSAFE_SCHEME = /^(javascript|data|vbscript|file|blob):/i;
@@ -16,9 +18,19 @@ const isGenericSearchDestination = (value) => {
 };
 
 // The store's own public addresses: a link the dashboard saved with one of them is a page of this site.
-const SITE_HOSTS = ['jabel-website.vercel.app'];
+const SITE_HOSTS = [
+  'jabel-website.vercel.app',
+  'site-staging-jabel.be-kite.com',
+  'tijara-plus-demo-website.be-kite.com',
+  'demo-tijara.be-kite.com',
+];
+// Plus the store's address saved in the dashboard (Settings > Site preview), so a new domain needs no code change.
+const savedHost = shallowRef('');
+export const setSiteAddress = (address) => {
+  try { savedHost.value = new URL(String(address || '').trim()).host; } catch { savedHost.value = ''; }
+};
 
-const siteHosts = () => [...SITE_HOSTS, (typeof window !== 'undefined' && window.location?.host) || ''].filter(Boolean);
+const siteHosts = () => [...SITE_HOSTS, savedHost.value, (typeof window !== 'undefined' && window.location?.host) || ''].filter(Boolean);
 
 // "https://<the store>/product/5?x=1" -> "/product/5?x=1"; null for any other site.
 const ownPath = (href) => {

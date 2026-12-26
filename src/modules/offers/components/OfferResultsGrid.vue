@@ -35,13 +35,13 @@
             />
           </div>
 
-          <!-- Bottom Pagination Bar -->
-          <div class="mockup-pagination-row" v-if="filteredProducts.length > 0">
+          <!-- Bottom Pagination Bar: only when there is more than one page -->
+          <div class="mockup-pagination-row" v-if="!loading && !failed && totalPages > 1">
             <!-- Left in RTL: Counter -->
             <div class="pagination-info-text">
               {{ currentLang === 'ar' 
-                ? `عرض 1-${paginatedProducts.length} من ${filteredProducts.length} منتج` 
-                : `Showing 1-${paginatedProducts.length} of ${filteredProducts.length} products` 
+                ? `عرض ${firstShown}-${firstShown + paginatedProducts.length - 1} من ${filteredProducts.length} منتج` 
+                : `Showing ${firstShown}-${firstShown + paginatedProducts.length - 1} of ${filteredProducts.length} products` 
               }}
             </div>
 
@@ -67,9 +67,10 @@
         </main>
 </template>
 <script setup>
+import { computed } from 'vue';
 import ProductCard from '../../product/components/ProductCard.vue';
 
-defineProps({
+const props = defineProps({
   currentLang: { type: String, required: true },
   localized: { type: Function, required: true },
   currentOffer: { type: Object, default: null },
@@ -78,7 +79,9 @@ defineProps({
   filteredProducts: { type: Array, default: () => [] },
   paginatedProducts: { type: Array, default: () => [] },
   currentPage: { type: Number, default: 1 },
+  perPage: { type: Number, default: 9 },
   totalPages: { type: Number, default: 1 },
 });
+const firstShown = computed(() => (props.currentPage - 1) * props.perPage + 1);
 const emit = defineEmits(['retry', 'open-product', 'add-to-cart', 'change-page']);
 </script>

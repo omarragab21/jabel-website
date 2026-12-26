@@ -1,6 +1,7 @@
 import api from '../config/axios';
 import { getCached, parseCollectionResponse, parseDataResponse, peekFresh } from './apiClient';
 import { normalizeSiteSlider } from './siteDataMappers';
+import { contactPayload } from '../domain/site/contactMessage';
 
 const clean = (params = {}) => Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''));
 
@@ -15,23 +16,6 @@ const getAllPages = async (endpoint, params = {}, options = {}) => {
     getCached(endpoint, { ...params, page: index + 2 }, requestOptions)
   )));
   return [first.items, ...rest.map((body) => parseCollectionResponse(body).items)].flat();
-};
-
-// The API accepts only these message types (lowercase). The contact form's subjects are free text (Arabic or
-// English), so each one is mapped to the closest type; anything unknown is a general inquiry.
-const CONTACT_TYPES = ['support', 'inquiry', 'complaint', 'suggestion'];
-const CONTACT_SUBJECT_TYPES = {
-  'استفسار عن منتج': 'inquiry',
-  'طلب صيانة وتركيب': 'support',
-  'استفسار عن طلب أو شحنة': 'inquiry',
-  'شكوى أو اقتراح': 'complaint',
-  'أخرى': 'inquiry',
-};
-export const contactTypeOf = (value) => {
-  const text = String(value || '').trim();
-  const lower = text.toLowerCase();
-  if (CONTACT_TYPES.includes(lower)) return lower;
-  return CONTACT_SUBJECT_TYPES[text] || 'inquiry';
 };
 
 export const settingsService = {
@@ -100,13 +84,7 @@ export const settingsService = {
   },
 
   async sendContactMessage(messageData) {
-    const response = await api.post('/v1/website/contacts', {
-      name: messageData.name,
-      email: messageData.email,
-      phone: messageData.phone,
-      type: contactTypeOf(messageData.type || messageData.subject),
-      message: messageData.message,
-    });
+    const response = await api.post('/v1/website/contacts', contactPayload(messageData));
     return response.data;
   },
 };

@@ -23,8 +23,8 @@
         <span class="crumb-current">{{ pageTitleOrBlank(currentLang === 'ar' ? 'المنتجات' : 'Products') }}</span>
       </nav>
 
-      <!-- Page Title Row -->
-      <div class="mockup-title-row" data-testid="category-banner">
+      <!-- Page Title Row. A brand's page has none: its name is the title inside the banner below. -->
+      <div v-if="!isBrandPage" class="mockup-title-row" data-testid="category-banner">
         <h1 class="mockup-page-title">{{ pageTitleOrBlank(currentLang === 'ar' ? 'جميع منتجات' : 'All Products') }}</h1>
         <span v-if="loading && !products.length" class="sk-shimmer sk-line" style="width: 90px" role="status" aria-busy="true"></span>
         <span v-else class="mockup-count-badge">({{ totalProductsCount }} {{ currentLang === 'ar' ? 'منتج' : 'products' }})</span>
@@ -34,7 +34,7 @@
       <div v-if="currentBrand" class="brand-banner" data-testid="brand-banner">
         <img v-if="currentBrand.logo" :src="currentBrand.logo" :alt="currentBrandTitle" />
         <div class="brand-banner-text">
-          <p class="brand-banner-name">{{ currentBrandTitle }}</p>
+          <h1 class="brand-banner-name">{{ currentBrandTitle }}</h1>
           <p v-if="currentBrandDescription" class="brand-banner-desc">{{ currentBrandDescription }}</p>
         </div>
       </div>
@@ -73,10 +73,9 @@
           <span class="mockup-sort-label">{{ currentLang === 'ar' ? 'ترتيب حسب:' : 'Sort by:' }}</span>
           <div class="mockup-sort-box">
             <select v-model="sortBy" class="mockup-sort-select" @change="changeSort">
-              <option value="relevant">{{ currentLang === 'ar' ? 'الأكثر ملائمة' : 'Most Relevant' }}</option>
+              <option value="newest">{{ currentLang === 'ar' ? 'الأحدث' : 'Newest' }}</option>
               <option value="price_asc">{{ currentLang === 'ar' ? 'السعر: من الأقل للأعلى' : 'Price: Low to High' }}</option>
               <option value="price_desc">{{ currentLang === 'ar' ? 'السعر: من الأعلى للأقل' : 'Price: High to Low' }}</option>
-              <option value="newest">{{ currentLang === 'ar' ? 'الأحدث' : 'Newest' }}</option>
             </select>
             <svg class="mockup-sort-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -199,7 +198,10 @@ const allProductsCount = ref(0);
 const totalPages = ref(1);
 const currentPage = ref(1);
 const perPage = ref(9);
-const sortBy = ref('relevant');
+// «الأكثر ملائمة» was removed (it sorted nothing); an old link that still carries it opens on «newest».
+const SORTS = ['newest', 'price_asc', 'price_desc'];
+const sortFromQuery = (value) => (SORTS.includes(value) ? value : 'newest');
+const sortBy = ref('newest');
 
 // Filters
 const selectedCategory = ref(null);
@@ -237,6 +239,8 @@ const currentCategoryTitle = computed(() => {
 });
 
 const currentBrand = computed(() => (selectedBrand.value ? brands.value.find((brand) => String(brand.id) === String(selectedBrand.value)) || null : null));
+// The brand is shown (or still loading); an unknown brand id keeps the ordinary title.
+const isBrandPage = computed(() => Boolean(selectedBrand.value) && (!brandsLoaded.value || Boolean(currentBrand.value)));
 const currentBrandTitle = computed(() => (currentBrand.value ? brandName(currentBrand.value, currentLang.value) : null));
 const currentBrandDescription = computed(() => (currentBrand.value ? brandDescription(currentBrand.value, currentLang.value) : ''));
 
@@ -424,7 +428,7 @@ watch(() => [route.query.category_id, route.query.subcategory_id, route.query.br
   selectedCategory.value = queryCategoryId() ? parseInt(queryCategoryId(), 10) : null;
   selectedBrand.value = parseBrandQuery(route.query.brand_id);
   currentPage.value = route.query.page ? Math.max(1, parseInt(route.query.page, 10) || 1) : 1;
-  sortBy.value = route.query.sort_by || 'relevant';
+  sortBy.value = sortFromQuery(route.query.sort_by);
   clearTimeout(routeSearchTimeout);
   const hasSearchQuery = Boolean(route.query.search || route.query.q || route.query.keyword);
   routeSearchTimeout = setTimeout(() => fetchProducts(), hasSearchQuery ? 300 : 0);

@@ -116,7 +116,7 @@
             <span v-else>{{ t('auth.submit_login') }}</span>
           </button>
 
-          <SocialLoginButtons :disabled="loading || socialBusy" :dir="currentDir" @select="handleSocial" />
+          <SocialLoginButtons v-if="socialAllowed" :disabled="loading || socialBusy" :dir="currentDir" @select="handleSocial" />
 
           <div class="continue-browsing">
             <a href="#" @click.prevent="closeModal">{{ t('auth.continue_browsing') }}</a>
@@ -179,7 +179,7 @@
             <span v-else>{{ t('auth.submit_register') }}</span>
           </button>
 
-          <SocialLoginButtons :disabled="loading || socialBusy" :dir="currentDir" @select="handleSocial" />
+          <SocialLoginButtons v-if="socialAllowed" :disabled="loading || socialBusy" :dir="currentDir" @select="handleSocial" />
 
           <div class="continue-browsing">
             <a href="#" @click.prevent="closeModal">{{ t('auth.continue_browsing') }}</a>
@@ -441,9 +441,14 @@ const onKeydown = (event) => {
 // Firebase is fetched when the window opens (not on the click): browsers, Safari first, block a sign-in pop-up that
 // opens after waiting for a download, so the click must reach signInWithPopup at once.
 let socialModule = null
-const preloadSocial = () => {
-  if (socialModule) return Promise.resolve(socialModule)
-  return import('../firebase/socialAuth').then((module) => { socialModule = module; return module }).catch(() => null)
+// Hidden when Firebase does not accept this address of the site: the buttons could only end in an error.
+const socialAllowed = ref(true)
+const preloadSocial = async () => {
+  try {
+    socialModule ||= await import('../firebase/socialAuth')
+    socialAllowed.value = await socialModule.isSocialAuthAllowedHere()
+  } catch { /* the click loads it again and shows its own message */ }
+  return socialModule
 }
 
 const openModal = (options = {}) => {
