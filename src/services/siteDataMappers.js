@@ -5,7 +5,8 @@ import { normalizeSiteBrand } from '../domain/brand/siteBrand.js';
 const asArray = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 
 const textList = (value) => asArray(value)
-  .map((item) => String(localizedText(item) ?? '').trim())
+  .flatMap((item) => String(localizedText(item) ?? '').split(/\r?\n/))
+  .map((line) => line.trim())
   .filter(Boolean);
 
 const localizedPair = (translations, field, fallback = '') => ({

@@ -155,6 +155,7 @@ import starFilledIcon from '../../../assets/pd-star-filled.svg';
 import starEmptyIcon from '../../../assets/pd-star-empty.svg';
 import checkIcon from '../../../assets/pd-check.svg';
 import bagIcon from '../../../assets/pd-bag.svg';
+import { cartState } from '../../../store/cart';
 const props = defineProps({ product: { type: Object, required: true }, locale: { type: String, required: true }, localized: { type: Function, required: true }, computedRatingCount: { type: [Number, String], default: 0 }, computedAverageRating: { type: [Number, String], default: 0 }, formatPrice: { type: Function, required: true }, currentPrice: { type: [Number, String], default: 0 }, bundleDeal: { type: Object, default: null }, currency: { type: String, default: '' }, riyalIcon: { type: String, default: '' }, productFeatures: { type: Array, default: () => [] }, colorOptions: { type: Array, default: () => [] }, selectedColorName: { type: String, default: '' }, isLightColor: { type: Function, required: true }, selectableAttributes: { type: Array, default: () => [] }, selectedAttributes: { type: Object, default: () => ({}) }, optionGroups: { type: Array, default: () => [] }, optionSelection: { type: Object, default: () => ({}) }, isProductInStock: { type: Boolean, default: false }, isOptionInStock: { type: Function, default: () => true }, quantity: { type: Number, default: 1 } });
 const emit = defineEmits(['open-share', 'select-image', 'select-color', 'select-attribute', 'select-option', 'update:quantity', 'add-to-cart']);
 const { product, locale, localized, computedRatingCount, computedAverageRating, formatPrice, currentPrice, bundleDeal, currency, riyalIcon, productFeatures, isProductInStock, quantity } = toRefs(props);
@@ -178,7 +179,10 @@ const hasDiscount = computed(() => Number(product.value?.price) > Number(shownPr
 const discountText = computed(() => discountBadgeText(product.value, locale.value));
 const buyGetText = computed(() => (buyGetRuleOf(product.value) ? productBuyGetText(product.value, locale.value) : ''));
 const buyGetHintText = computed(() => buyGetHint(buyGetRuleOf(product.value), locale.value));
-const increaseQuantity = () => emit('update:quantity', quantity.value + 1);
+const increaseQuantity = () => {
+  // Past the stock (counting what the cart already holds) the customer gets the message instead.
+  if (cartState.canAdd(product.value, quantity.value + 1)) emit('update:quantity', quantity.value + 1);
+};
 const decreaseQuantity = () => emit('update:quantity', quantity.value > 1 ? quantity.value - 1 : quantity.value);
 // Add-ons of the chosen variant. Switching variant keeps the ticks the new variant also offers.
 const addonOptions = computed(() => productAddonOptions(product.value));

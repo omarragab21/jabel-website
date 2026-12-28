@@ -10,6 +10,7 @@ import { applyVariant, buildVariantModel, defaultVariant } from '../domain/produ
 import { normalizeSiteProduct } from '../services/siteDataMappers';
 import { useDialog } from '../composables/useDialog';
 import { pickText } from '../utils/localeText.js';
+import { quantityInCart, stockLimit, stockLimitMessage } from '../domain/cart/cartStock.js';
 import { ITEM_NOTE_MAX, ORDER_NOTE_MAX, cleanNote } from '../domain/cart/cartNotes.js';
 
 // Per-token localStorage keys (shared-preferences style)
@@ -88,6 +89,22 @@ export const cartState = reactive({
   lastAddedProduct: null,
   showModal: false,
 
+  // True when `wanted` more pieces still fit in the stock; otherwise the customer is told why not.
+  canAdd(product, wanted = 1) {
+    const inCart = quantityInCart(this.items, product);
+    const limit = stockLimit(product);
+    if (inCart + wanted <= limit) return true;
+    this.warnStock(limit, inCart);
+    return false;
+  },
+
+  warnStock(limit, inCart = 0) {
+    const message = stockLimitMessage(limit, inCart);
+    // A "added to cart" pop-up still on screen would cover the warning.
+    this.closeModal();
+    useDialog().alert(pickText(message.ar, message.en), { type: 'warning', title: pickText('الكمية المتاحة', 'Available quantity') });
+  },
+
   // Simple methods
   addToCart(product, quantity = 1, selectedAttributes = null) {
     const safeQuantity = Math.min(999, Math.max(1, Math.floor(Number(quantity) || 1)));
@@ -98,6 +115,8 @@ export const cartState = reactive({
       : (product.selectedAttributes && typeof product.selectedAttributes === 'object' && Object.keys(product.selectedAttributes).length > 0
         ? { ...product.selectedAttributes }
         : null);
+
+    if (!this.canAdd(product, safeQuantity)) return false;
 
     const itemKey = createCartItemKey(product.id, attrs);
     // Add-ons chosen on the product page (gift wrapping...). The line of a variant is one line for the order API, so
@@ -148,6 +167,7 @@ export const cartState = reactive({
       this.showModal = false;
       this._modalTimer = null;
     }, 4500);
+    return true;
   },
 
   // The add-ons of one line (ticked or changed in the cart); an empty list takes them all off.
@@ -200,7 +220,17 @@ export const cartState = reactive({
   updateQuantity(identifier, quantity) {
     const item = this.items.find(i => i.cart_item_key === identifier || i.id === identifier);
     if (item) {
-      item.quantity = Math.min(999, Math.max(1, Math.floor(Number(quantity) || 1)));
+      const next = Math.min(999, Math.max(1, Math.floor(Number(quantity) || 1)));
+      // Only raising is limited: a line that is already over the stock can still be lowered.
+      if (next > item.quantity) {
+        const others = quantityInCart(this.items, item) - item.quantity;
+        const limit = stockLimit(item);
+        if (others + next > limit) {
+          this.warnStock(limit);
+          return;
+        }
+      }
+      item.quantity = next;
       this.save();
     }
   },
@@ -445,7 +475,9 @@ export const cartState = reactive({
         const key = guestItem.cart_item_key || `id:${guestItem.id}`;
         const existing = merged.find((item) => (item.cart_item_key || `id:${item.id}`) === key);
         if (existing) {
-          existing.quantity = Math.min(999, existing.quantity + guestItem.quantity);
+          // The two carts together must not pass the stock (and never less than the account already had).
+          const total = Math.min(999, existing.quantity + guestItem.quantity);
+          existing.quantity = Math.max(existing.quantity, Math.min(total, stockLimit(guestItem)));
           if (!existing.note && guestItem.note) existing.note = guestItem.note;
         } else merged.push(guestItem);
       });

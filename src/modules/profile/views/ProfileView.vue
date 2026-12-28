@@ -1481,7 +1481,7 @@ import WishlistPanel from '../../wishlist/components/WishlistPanel.vue'
 import { cartState } from '../../../store/cart'
 import SelectedOptionsChips from '../../../components/SelectedOptionsChips.vue'
 import { orderItemAddons, orderItemChoices, orderItemNote, parseCancelReason, parseOrderOptions, stripOrderOptions } from '../../../domain/order/orderOptions'
-import { returnOrderChoices, returnOrdersNotice } from '../../../domain/orders/returnEligibility.js'
+import { returnableQuantity, returnLineKey, returnOrderChoices, returnOrdersNotice } from '../../../domain/orders/returnEligibility.js'
 import { summaryRows } from '../../../domain/cart/summaryRows.js'
 import { localizeApiMessage, apiErrorText, readableMessage } from '../../../utils/apiMessages'
 
@@ -1497,6 +1497,7 @@ const {
   ordersFailed,
   notificationsList,
   returnsList,
+  returnsReady,
   countries,
   cities,
 } = storeToRefs(profileStore)
@@ -1788,36 +1789,20 @@ const selectedReturnItems = ref([])
 const returnReason = ref('')
 
 // The delivered orders of the first step; an unpaid one is listed but cannot be chosen (the API refuses it).
-const returnChoices = computed(() => returnOrderChoices(ordersList.value))
+const returnChoices = computed(() => returnsReady.value ? returnOrderChoices(ordersList.value, returnsList.value) : [])
 const hasReturnableOrder = computed(() => returnChoices.value.some((choice) => choice.eligible))
 const returnOrdersNote = computed(() => {
   // The orders are still on their way: nothing to say about them yet.
-  if (loadingData.value && !ordersList.value.length) return ''
+  if (!returnsReady.value || (loadingData.value && !ordersList.value.length)) return ''
   if (ordersFailed.value) return t('profile.return_orders_load_failed')
-  const notice = returnOrdersNotice(returnChoices.value)
+  const notice = returnOrdersNotice(returnChoices.value, ordersList.value)
   return notice ? t(`profile.return_orders_${notice}`) : ''
 })
 
-const getReturnItemKey = (item) => String(item?.order_item_id || item?.orderItemId || item?.id || '')
+const getReturnItemKey = returnLineKey
 
-// Quantity of this order line already covered by a pending/approved/refunded return,
-// read from the customer's returns so the same units cannot be returned twice.
-const getReturnedQuantity = (item) => {
-  const key = getReturnItemKey(item)
-  const orderId = String(selectedOrderForReturn.value?.id ?? '')
-  if (!key || !orderId) return 0
-  return (returnsList.value || [])
-    .filter((ret) => String(ret.orderId ?? '') === orderId && ret.status !== 'rejected')
-    .flatMap((ret) => ret.items || [])
-    .filter((line) => String(line.orderItemId ?? line.id ?? '') === key)
-    .reduce((total, line) => total + (Number(line.quantity) || 0), 0)
-}
-
-const getReturnMaxQuantity = (item) => {
-  const explicit = Number(item?.returnable_quantity ?? item?.available_quantity)
-  if (Number.isFinite(explicit)) return Math.max(0, explicit)
-  return Math.max(0, (Number(item?.quantity) || 0) - getReturnedQuantity(item))
-}
+// What is left of this line after the returns already asked for (domain/orders/returnEligibility.js).
+const getReturnMaxQuantity = (item) => returnableQuantity(selectedOrderForReturn.value, item, returnsList.value)
 
 const getSelectedReturnLine = (item) => selectedReturnItems.value.find(
   (line) => line.key === getReturnItemKey(item),
@@ -2497,8 +2482,10 @@ const submitReturnRequest = async () => {
       })),
     })
     showReturnForm.value = false
+    selectedOrderForReturn.value = null
     resetReturnItemSelection()
-    fetchData()
+    // At once, so the order just returned leaves the list without a page reload.
+    await profileStore.refreshReturns()
     dialog.alert(readableMessage(res?.data?.message || res?.message, locale.value, t('profile.return_request_submitted')), {
       type: 'success',
       title: t('profile.return_request'),

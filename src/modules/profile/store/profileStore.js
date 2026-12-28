@@ -21,6 +21,8 @@ export const useProfileStore = defineStore('profileFeature', {
     ordersFailed: false,
     notificationsList: [],
     returnsList: [],
+    // The orders and the returns were both asked for once: before that, a returned order would look returnable.
+    returnsReady: false,
     countries: [],
     cities: [],
   }),
@@ -55,7 +57,9 @@ export const useProfileStore = defineStore('profileFeature', {
       this.addressesList = addressesResult.status === 'fulfilled' ? addressesResult.value : [];
       this.ordersList = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
       this.ordersFailed = ordersResult.status !== 'fulfilled';
+      // Returns that cannot be read leave the list empty; the server still refuses a second return (422).
       this.returnsList = returnsResult.status === 'fulfilled' ? returnsResult.value : [];
+      this.returnsReady = true;
       this.notificationsList = customerNotifications(
         this.ordersList,
         feedResult.status === 'fulfilled' ? feedResult.value : [],
@@ -147,6 +151,16 @@ export const useProfileStore = defineStore('profileFeature', {
 
     createReturn(payload) {
       return profileService.createReturn(payload);
+    },
+
+    /** The orders and the returns again, after a return was sent. */
+    async refreshReturns() {
+      const [ordersResult, returnsResult] = await Promise.allSettled([profileService.getOrders(), profileService.getReturns()]);
+      if (ordersResult.status === 'fulfilled') {
+        this.ordersList = ordersResult.value;
+        this.ordersFailed = false;
+      }
+      if (returnsResult.status === 'fulfilled') this.returnsList = returnsResult.value;
     },
   },
 });

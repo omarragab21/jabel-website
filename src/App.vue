@@ -2,11 +2,14 @@
   <SiteStatusPage v-if="siteGate.state === 'closed'" :settings="siteGate.settings" />
   <router-view v-else-if="siteGate.state === 'open'" />
   <SiteDoor v-else-if="siteGate.state === 'unknown'" :busy="checking" @retry="refresh" />
+  <!-- Not part of the chain above: the popup belongs to a live site only. -->
+  <SitePopup v-if="siteGate.state === 'open'" />
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import SiteDoor from './components/SiteDoor.vue';
+import SitePopup from './components/SitePopup.vue';
 import SiteStatusPage from './components/SiteStatusPage.vue';
 import { siteGate } from './domain/site/siteGate';
 import { checkSiteStatus } from './services/siteStatusService';

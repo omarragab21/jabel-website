@@ -56,8 +56,15 @@ const VALID_RETURN_CONDITIONS = new Set(['unopened', 'opened', 'damaged']);
 
 export const returnsService = {
   async listMine() {
-    const response = await api.get('/v1/website/returns');
-    return unwrapList(response.data)
+    // Every page: what is left to return is worked out from all of them.
+    const rows = [];
+    for (let page = 1; page <= 30; page += 1) {
+      const response = await api.get('/v1/website/returns', { params: { per_page: 100, page } });
+      rows.push(...unwrapList(response.data));
+      const last = Number(response.data?.meta?.last_page ?? response.data?.data?.last_page) || 1;
+      if (page >= last) break;
+    }
+    return rows
       .filter((raw) => isOwnedByCurrentCustomer(raw))
       .map(normalizeReturn);
   },

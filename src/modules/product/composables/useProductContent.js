@@ -3,9 +3,10 @@ import { extractColorOptions, isColorAttribute, isSizeAttribute, localizedText }
 
 export function useProductContent({ product, locale, localized, selectedAttributes, getActiveOfferForProduct, calculatePriceWithOffer }) {
   const contentLines = (value) => {
-    const values = Array.isArray(value) ? value : String(value ?? '').split(/\r?\n/);
+    const values = Array.isArray(value) ? value : [value];
     return values
-      .map((item) => String(item ?? '').replace(/^[-•*❖]\s*/, '').trim())
+      .flatMap((item) => String(item ?? '').split(/\r?\n/))
+      .map((item) => item.replace(/^[-•*❖]\s*/, '').trim())
       .filter(Boolean);
   };
 
